@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="csrf-token" content="{{ csrf_token | default('') }}" />
+  <title>{% block title %}PipeGuard — CI/CD Security Scanner{% endblock %}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            navy: {
+              950: '#060b16',
+              900: '#0b1222',
+              800: '#111c33',
+              700: '#1b2a4a',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+  <link rel="stylesheet" href="/static/styles.css" />
+  {% block head_extra %}{% endblock %}
+</head>
+<body class="min-h-screen bg-navy-950 text-slate-100 antialiased flex flex-col">
+  <header class="border-b border-slate-800/80 bg-navy-900/90 backdrop-blur sticky top-0 z-40 no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16">
+        <a href="/" class="flex items-center gap-2.5 group">
+          <span class="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-gradient-to-br from-emerald-500 to-cyan-500 text-navy-950 font-black shadow-lg shadow-cyan-500/20">
+            PG
+          </span>
+          <div>
+            <span class="text-lg font-bold tracking-tight text-white group-hover:text-cyan-300 transition">PipeGuard</span>
+            <span class="hidden sm:inline-block ml-2 text-[11px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">DevSecOps</span>
+          </div>
+        </a>
+
+        <nav class="hidden md:flex items-center gap-6 text-sm font-medium">
+          <a href="/demo" class="text-slate-300 hover:text-cyan-300 transition">Public Demo</a>
+          <a href="/how-it-works" class="text-slate-300 hover:text-cyan-300 transition">How It Works</a>
+          {% if user %}
+            <a href="/dashboard" class="text-slate-300 hover:text-emerald-300 transition">Dashboard</a>
+            <div class="flex items-center gap-3 pl-3 border-l border-slate-800">
+              {% if user.avatar_url %}
+                <img src="{{ user.avatar_url }}" alt="{{ user.username }}" class="w-7 h-7 rounded-full border border-slate-700" />
+              {% endif %}
+              <span class="text-slate-200">@{{ user.username }}</span>
+              <form method="post" action="/auth/logout" class="inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                <button type="submit" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition">
+                  Logout
+                </button>
+              </form>
+            </div>
+          {% else %}
+            <a href="/auth/login" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-navy-950 font-semibold transition shadow-lg shadow-emerald-500/20">
+              Login with GitHub
+            </a>
+          {% endif %}
+        </nav>
+
+        <button id="mobile-menu-btn" type="button" class="md:hidden p-2 rounded-lg text-slate-300 hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-400" aria-label="Toggle Menu" aria-expanded="false" aria-controls="mobile-menu">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div id="mobile-menu" class="hidden md:hidden border-t border-slate-800 bg-navy-900 px-4 py-3 space-y-2 text-sm">
+      <a href="/demo" class="block py-2 text-slate-300 hover:text-cyan-300">Public Demo</a>
+      <a href="/how-it-works" class="block py-2 text-slate-300 hover:text-cyan-300">How It Works</a>
+      {% if user %}
+        <a href="/dashboard" class="block py-2 text-emerald-300 font-medium">Dashboard (@{{ user.username }})</a>
+        <form method="post" action="/auth/logout">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+          <button type="submit" class="w-full text-left py-2 text-rose-300">Logout</button>
+        </form>
+      {% else %}
+        <a href="/auth/login" class="block py-2 text-emerald-400 font-semibold">Login with GitHub</a>
+      {% endif %}
+    </div>
+  </header>
+
+  <main class="flex-1">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="border-t border-slate-800/80 bg-navy-900/60 py-6 text-xs text-slate-400 no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+        <span class="font-semibold text-slate-200">PipeGuard</span>
+        <span class="text-slate-600">&middot;</span>
+        <span>Serverless CI/CD Security Scanner. Zero raw secrets stored.</span>
+      </div>
+      <div class="flex flex-wrap items-center justify-center gap-4">
+        <a href="/demo" class="hover:text-cyan-300 transition">Public Scanner</a>
+        <a href="/how-it-works" class="hover:text-cyan-300 transition">Security Architecture</a>
+        <a href="/health" class="hover:text-emerald-300 transition">System Health</a>
+        <a
+          href="https://github.com/YOUR_USERNAME/pipeguard"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center gap-1.5 text-slate-300 hover:text-white transition"
+        >
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z" />
+          </svg>
+          <span>GitHub Repo</span>
+        </a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/static/app.js"></script>
+  {% block scripts_extra %}{% endblock %}
+</body>
+</html>

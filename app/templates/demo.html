@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Public Demo Scanner — PipeGuard{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
+  <div class="rounded-2xl bg-navy-900 border border-slate-800 p-6 sm:p-8">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+      <h1 class="text-2xl sm:text-3xl font-bold text-white">Public Repository Scanner</h1>
+      <span class="shrink-0 text-xs px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-300">
+        Quota: {{ remaining }} / {{ rate_limit_max | default(5) }} scans left this hour
+      </span>
+    </div>
+    <p class="text-sm text-slate-400 mb-6">
+      Paste any public <code class="text-cyan-300">github.com</code> repository URL to scan it for leaked secrets, vulnerable dependencies, and Dockerfile issues without logging in.
+    </p>
+
+    <form id="demo-scan-form" method="post" action="/demo" class="flex flex-col sm:flex-row gap-3">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+      <input
+        id="demo-repo-url"
+        type="text"
+        name="repo_url"
+        value="{{ repo_url }}"
+        placeholder="https://github.com/owner/repo"
+        required
+        class="flex-1 px-4 py-3 rounded-xl bg-navy-950 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400"
+      />
+      <button id="demo-submit-btn" type="submit" class="px-6 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-navy-950 font-bold text-sm transition whitespace-nowrap">
+        Scan Public Repo
+      </button>
+    </form>
+
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-400">
+      <span>Try example:</span>
+      <button type="button" data-repo-url="https://github.com/pallets/flask" class="js-fill-repo px-2.5 py-1 rounded-lg bg-navy-800 hover:bg-navy-700 border border-slate-700 text-cyan-300 font-mono transition">
+        pallets/flask
+      </button>
+      <button type="button" data-repo-url="https://github.com/tiangolo/fastapi" class="js-fill-repo px-2.5 py-1 rounded-lg bg-navy-800 hover:bg-navy-700 border border-slate-700 text-cyan-300 font-mono transition">
+        tiangolo/fastapi
+      </button>
+    </div>
+
+    <div id="demo-spinner" class="hidden items-center gap-2 mt-4 text-xs text-cyan-300">
+      <svg class="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+      </svg>
+      <span>Downloading archive &amp; running security checks (up to 30 seconds)...</span>
+    </div>
+
+    {% if error_message %}
+      <div class="mt-5 rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 text-sm text-rose-200">
+        {{ error_message }}
+      </div>
+    {% endif %}
+  </div>
+
+  {% if scan and scan.status == "completed" %}
+    <div class="rounded-2xl bg-navy-900 border border-slate-800 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div>
+        <span class="text-xs uppercase tracking-wider text-slate-400">Result for {{ scan.demo_repo_name }}</span>
+        <div class="mt-1 flex items-center gap-3">
+          <span class="text-4xl font-black text-white">{{ scan.score }}<span class="text-base text-slate-400 font-normal">/100</span></span>
+          <span class="px-3 py-1 rounded-lg text-sm font-bold {{ grade_badge_classes(scan.grade) }}">Grade {{ scan.grade }}</span>
+        </div>
+        <p class="text-xs text-slate-400 mt-1">{{ scan.files_scanned }} files scanned</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-3 text-xs">
+        <a href="/scans/{{ scan.id }}/export.json" class="px-3.5 py-2 rounded-lg bg-navy-800 hover:bg-navy-700 border border-slate-700 text-slate-200 font-medium transition">Export JSON</a>
+        <a href="/scans/{{ scan.id }}/report" class="px-3.5 py-2 rounded-lg bg-navy-800 hover:bg-navy-700 border border-slate-700 text-cyan-300 font-medium transition">Printable Report</a>
+      </div>
+    </div>
+
+    {% set active_severity = "all" %}
+    {% include "partials/findings_table.html" %}
+  {% elif not error_message %}
+    <div class="rounded-2xl border border-dashed border-slate-800 bg-navy-900/40 p-10 text-center space-y-2">
+      <p class="text-sm font-medium text-slate-300">Ready to scan a public repository</p>
+      <p class="text-xs text-slate-500">Results include masked secret previews, OSV.dev advisories, Dockerfile hardening checks, JSON export, and a printable report.</p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

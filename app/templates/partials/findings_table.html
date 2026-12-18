@@ -1,0 +1,99 @@
+<div id="findings-container" class="space-y-4">
+  {% if scan and scan.status == "completed" %}
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        {% for sev, label in [('all', 'All'), ('critical', 'Critical'), ('high', 'High'), ('medium', 'Medium'), ('low', 'Low')] %}
+          <button
+            type="button"
+            hx-get="/scans/{{ scan.id }}/findings?severity={{ sev }}"
+            hx-target="#findings-container"
+            hx-swap="outerHTML"
+            hx-indicator="#findings-spinner"
+            class="px-3 py-1.5 rounded-lg font-medium transition {{ 'bg-cyan-500 text-navy-950 font-bold shadow-sm shadow-cyan-500/20' if active_severity == sev else 'bg-navy-800 text-slate-300 hover:bg-navy-700 border border-slate-700' }}"
+          >
+            {{ label }}
+          </button>
+        {% endfor %}
+        <span id="findings-spinner" class="htmx-indicator items-center gap-1.5 text-xs text-cyan-300 ml-1">
+          <svg class="animate-spin h-3.5 w-3.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+          </svg>
+          <span>Filtering...</span>
+        </span>
+      </div>
+      <span class="text-xs text-slate-400">Showing {{ findings|length }} finding{{ '' if findings|length == 1 else 's' }}</span>
+    </div>
+
+    {% if findings %}
+      <div class="overflow-x-auto rounded-xl border border-slate-800 bg-navy-900 shadow-sm">
+        <table class="min-w-full divide-y divide-slate-800 text-sm">
+          <thead class="bg-navy-800/70 text-xs uppercase tracking-wider text-slate-400">
+            <tr>
+              <th class="px-4 py-3 text-left">Severity</th>
+              <th class="px-4 py-3 text-left">Engine</th>
+              <th class="px-4 py-3 text-left">Location</th>
+              <th class="px-4 py-3 text-left">Description &amp; Fix</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-800/80">
+            {% for f in findings %}
+              <tr class="hover:bg-navy-800/40 transition align-top">
+                <td class="px-4 py-3.5 whitespace-nowrap">
+                  <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase {{ severity_badge_classes(f.severity) }}">
+                    {{ f.severity }}
+                  </span>
+                </td>
+                <td class="px-4 py-3.5 whitespace-nowrap">
+                  <span class="text-xs font-mono px-2 py-0.5 rounded bg-slate-800 text-cyan-300 border border-slate-700">
+                    {{ f.scanner_type }}
+                  </span>
+                  <div class="text-[11px] text-slate-500 mt-1 font-mono">{{ f.rule_id }}</div>
+                </td>
+                <td class="px-4 py-3.5 font-mono text-xs text-slate-300 max-w-xs break-all">
+                  <div>{{ f.file_path }}{% if f.line_number %}:{{ f.line_number }}{% endif %}</div>
+                  {% if f.masked_preview %}
+                    <div class="mt-1 inline-block px-2 py-0.5 rounded bg-navy-950 border border-slate-800 text-amber-300 break-all">
+                      {{ f.masked_preview }}
+                    </div>
+                  {% endif %}
+                </td>
+                <td class="px-4 py-3.5 min-w-[240px]">
+                  <p class="text-slate-100 font-medium leading-snug">{{ f.description }}</p>
+                  <p class="text-xs text-emerald-300/90 mt-1.5 leading-relaxed">
+                    <span class="font-semibold">Fix:</span> {{ f.fix_suggestion }}
+                  </p>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-8 text-center">
+        <p class="text-emerald-300 font-semibold">No findings for this filter.</p>
+        <p class="text-xs text-slate-400 mt-1">All checked rules in this view passed cleanly.</p>
+      </div>
+    {% endif %}
+  {% elif scan and scan.status in ("queued", "running") %}
+    <div class="rounded-xl border border-cyan-500/30 bg-cyan-500/5 p-8 text-center space-y-2">
+      <div class="inline-flex items-center gap-2 text-cyan-300 font-semibold text-sm">
+        <svg class="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+        </svg>
+        <span>Scan is {{ scan.status }}</span>
+      </div>
+      <p class="text-xs text-slate-400">Trigger <strong>Run Queued Scans</strong> or <strong>Scan Now</strong> above to inspect findings.</p>
+    </div>
+  {% elif scan and scan.status == "failed" %}
+    <div class="rounded-xl border border-rose-500/30 bg-rose-500/5 p-8 text-center space-y-1">
+      <p class="text-rose-300 font-semibold text-sm">No findings available &mdash; last scan failed.</p>
+      <p class="text-xs text-slate-400">{{ scan.error_message or "Check repository access and try scanning again." }}</p>
+    </div>
+  {% else %}
+    <div class="rounded-xl border border-dashed border-slate-700 bg-navy-900/50 p-10 text-center text-sm text-slate-400">
+      Run your first scan to inspect secrets, dependencies, and Dockerfiles.
+    </div>
+  {% endif %}
+</div>

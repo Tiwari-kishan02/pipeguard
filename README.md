@@ -1,0 +1,198 @@
+# PipeGuard
+
+**PipeGuard** is a serverless CI/CD security scanner for GitHub repositories. Built with Python 3.12, FastAPI, SQLAlchemy 2.0, Jinja2 + HTMX + Tailwind CSS, and Neon PostgreSQL, it inspects repositories on demand or via GitHub push webhooks for leaked secrets, vulnerable dependencies, and insecure Dockerfiles—returning a deterministic **0–100 security score (Grade A–F)**, actionable remediation advice, and audit-ready reports.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Browser["Browser<br/>(Jinja2 + HTMX + Tailwind + Chart.js)"] -->|Signed Cookie + CSRF| FastAPI["Vercel Serverless<br/>(api/index.py -> FastAPI)"]
+    Webhook["GitHub Push Webhook"] -->|HMAC-SHA256<br/>X-Hub-Signature-256| FastAPI
+    Cron["Vercel Daily Cron<br/>(02:00 UTC)"] -->|Bearer CRON_SECRET| FastAPI
+    FastAPI -->|OAuth + Zipball API<br/>to /tmp (auto-deleted)| GitHub["GitHub REST API"]
+    FastAPI -->|Single Batched POST<br/>/v1/querybatch| OSV["OSV.dev API"]
+    FastAPI -->|NullPool + pool_pre_ping| Neon["Neon PostgreSQL<br/>(Pooled Connection)"]
+```
+
+---
+
+## Features
+
+- **GitHub OAuth Authentication & Encrypted Token Storage:** Stateless signed-cookie sessions (`SessionMiddleware`) paired with Fernet-encrypted GitHub OAuth access tokens at rest.
+- **3 Pure-Python Scanning Engines (Zero External Binaries):**
+  1. **Secrets Scanner (`app/rules/secret_rules.json` + Shannon Entropy):** Data-driven regex rules for AWS keys, GitHub tokens, Google API keys, Slack tokens, Stripe live/test keys, PEM private key headers, JWTs, and generic config passwords, plus high-entropy detection. Raw secrets are **never** stored—only masked previews (`abcd****`), file path, and line number.
+  2. **Dependency Scanner (OSV.dev):** Parses pinned dependencies from `requirements.txt`, `package.json`, and `package-lock.json` and queries `https://api.osv.dev/v1/querybatch` in a single batched request (with bounded detail enrichment via `/v1/vulns/{id}` for up to 10 unique advisories), mapping CVSS/advisory severities to `critical`/`high`/`medium`/`low`.
+  3. **Dockerfile Hardening Scanner:** Flags root `USER`, `:latest` or untagged `FROM` images, `ADD` instead of `COPY`, `curl | sh` / `wget | sh` patterns, secrets in `ENV`/`ARG`, missing `HEALTHCHECK`, `apt-get install` hygiene (`--no-install-recommends` and `rm -rf /var/lib/apt/lists/*`), and `EXPOSE 22`.
+- **Deterministic Scoring & Grading:** Starts at `100` and subtracts per finding (`critical: 20`, `high: 10`, `medium: 5`, `low: 2`) with a **30-point cap per rule type** so one noisy rule cannot dominate. Grades: `A` (90+), `B` (75–89), `C` (60–74), `D` (40–59), `F` (<40).
+- **Dashboard & Repository Security Posture:** Connect public/private repos, trigger synchronous scans with HTMX loading states, filter findings by severity, and track historical scores on a Chart.js trend chart.
+- **GitHub Push Webhooks & Vercel Cron:** `POST /webhooks/github` verifies `X-Hub-Signature-256` in constant time and queues scans under 2 seconds; run queued scans manually on the repo page or automatically via Vercel Cron (`GET /api/cron/run-queued`).
+- **Audit Exports:** Download any scan as JSON (`/scans/{id}/export.json`) or open a clean, printable HTML report (`/scans/{id}/report`).
+- **Public Demo Scanner (`/demo`):** Try scanning any public `github.com` repository without logging in, protected by a PostgreSQL-backed rate limiter (`5 scans/hour/IP` using SHA-256 hashed IPs).
+- **Architecture Showcase (`/how-it-works`):** Interactive Mermaid architecture diagram and security threat-model breakdown.
+
+---
+
+## Tech Stack
+
+| Layer | Technology |
+| --- | --- |
+| Backend | Python 3.12, FastAPI, Pydantic v2, httpx |
+| Database & Migrations | SQLAlchemy 2.0 (`NullPool`, `pool_pre_ping=True`), Alembic, Neon PostgreSQL (SQLite for local dev/tests) |
+| Frontend | Jinja2 (SSR), HTMX 2.0 (CDN), Tailwind CSS (CDN), Chart.js (CDN), Mermaid.js (CDN) |
+| Auth & Security | Authlib (GitHub OAuth), Starlette `SessionMiddleware`, `cryptography` (Fernet), CSRF & CSP middleware |
+| Hosting & CI | Vercel Serverless (`@vercel/python`) + Vercel Cron, GitHub Actions (`ruff` + `pytest`) |
+
+---
+
+## Local Setup (Windows PowerShell)
+
+### 1. Clone & Create Virtual Environment
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements-dev.txt
+```
+
+### 2. Configure Environment Variables
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Generate cryptographic secrets for `.env`:
+
+```powershell
+# SECRET_KEY / WEBHOOK_SECRET / CRON_SECRET
+python -c "import secrets; print(secrets.token_urlsafe(32))"
+
+# FERNET_KEY
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+### 3. Run Database Migrations
+
+Migrations are never executed automatically on app startup. Run them manually:
+
+```powershell
+# Local SQLite (from .env)
+.\.venv\Scripts\python.exe -m alembic upgrade head
+
+# Or on Linux/macOS against Neon:
+# chmod +x scripts/migrate.sh && ./scripts/migrate.sh
+```
+
+### 4. Start the Local Server
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
+```
+
+Or run locally with Docker (PostgreSQL + app):
+
+```powershell
+docker compose up --build
+```
+
+### 5. Lint, Format & Test
+
+```powershell
+.\.venv\Scripts\ruff.exe check .
+.\.venv\Scripts\ruff.exe format --check .
+.\.venv\Scripts\python.exe -m pytest -v
+```
+
+---
+
+## Environment Variables
+
+| Variable | Required | Description |
+| --- | --- | --- |
+| `DATABASE_URL` | Yes | Neon **pooled** PostgreSQL connection string (`postgresql://...?sslmode=require`) or SQLite URL for local dev |
+| `GITHUB_CLIENT_ID` | Yes | OAuth App Client ID from GitHub Developer Settings |
+| `GITHUB_CLIENT_SECRET` | Yes | OAuth App Client Secret from GitHub Developer Settings |
+| `SECRET_KEY` | Yes | Long random string used to sign `SessionMiddleware` cookies |
+| `FERNET_KEY` | Yes | 32-byte URL-safe base64 Fernet key for encrypting GitHub OAuth tokens at rest |
+| `WEBHOOK_SECRET` | Yes | Shared secret used to verify GitHub `X-Hub-Signature-256` webhook headers |
+| `CRON_SECRET` | Yes | Bearer token protecting `GET /api/cron/run-queued` (automatically sent by Vercel Cron when configured) |
+| `BASE_URL` | Yes | Canonical public URL without trailing slash (e.g., `https://pipeguard.kishantech.me` or `http://localhost:8000`) |
+| `ENVIRONMENT` | No | `development`, `production`, or `test` (enables `Secure` cookies and disables `/docs` in `production`) |
+
+---
+
+## Creating the GitHub OAuth App
+
+1. Open **GitHub Settings → Developer settings → OAuth Apps → New OAuth App**.
+2. Set:
+   - **Application name:** `PipeGuard`
+   - **Homepage URL:** `https://pipeguard.kishantech.me` (or `http://localhost:8000` for local dev)
+   - **Authorization callback URL:** `https://pipeguard.kishantech.me/auth/callback` (or `http://localhost:8000/auth/callback`)
+3. Copy the **Client ID** and generate a **Client Secret**, then set `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`.
+
+---
+
+## Creating the Neon Database & Running Migrations
+
+1. Create a free project at [neon.tech](https://neon.tech).
+2. In the Neon dashboard, copy the **Pooled connection** string (includes `-pooler` in the hostname and `?sslmode=require`).
+3. Run Alembic migrations from your local machine against Neon (Windows PowerShell):
+
+```powershell
+$env:DATABASE_URL="postgresql://<user>:<password>@<ep-xxx-pooler>.<region>.aws.neon.tech/neondb?sslmode=require"
+.\.venv\Scripts\python.exe -m alembic upgrade head
+```
+
+Or on Linux/macOS:
+
+```bash
+export DATABASE_URL="postgresql://<user>:<password>@<ep-xxx-pooler>.<region>.aws.neon.tech/neondb?sslmode=require"
+./scripts/migrate.sh
+```
+
+---
+
+## Deploying to Vercel
+
+1. Push the repository to GitHub.
+2. Import the project in the **Vercel Dashboard** (if PipeGuard lives in a subdirectory, set Vercel's **Root Directory** to `pipeguard`).
+3. Add all environment variables from the table above (`DATABASE_URL`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `SECRET_KEY`, `FERNET_KEY`, `WEBHOOK_SECRET`, `CRON_SECRET`, `BASE_URL=https://pipeguard.kishantech.me`, `ENVIRONMENT=production`).
+4. Deploy. `vercel.json` routes all requests to `api/index.py`, bundles `app/**` (templates, static assets, rules), and registers the daily cron job at `/api/cron/run-queued`.
+
+---
+
+## Adding the Custom Subdomain (`pipeguard.kishantech.me`)
+
+1. In Vercel **Project Settings → Domains**, add `pipeguard.kishantech.me`.
+2. Vercel will show the exact DNS record required (typically a `CNAME` record pointing `pipeguard` to `cname.vercel-dns.com`).
+3. Add that `CNAME` record in your DNS provider for `kishantech.me`.
+4. Once SSL issues automatically, verify `BASE_URL=https://pipeguard.kishantech.me` and update your GitHub OAuth App callback URL to `https://pipeguard.kishantech.me/auth/callback`.
+
+---
+
+## Known Limitations
+
+- **Serverless execution limits:** To stay well within Vercel Hobby function timeouts, repositories are capped at **25 MB zip size**, **1,500 scannable files**, and **500 KB per file** (skipping binaries and build/vendor folders).
+- **Hobby Cron cadence:** Vercel Hobby limits Cron jobs to once per day (`0 2 * * *`), so push-triggered webhook scans can either wait for the daily cron or be executed immediately via the **Run Queued Scans** button on the repository page.
+- **Pinned dependency manifests:** Dependency auditing checks pinned versions in `requirements.txt`, `package.json`, and `package-lock.json`; unpinned version ranges (`>=`, `*`) are skipped to avoid false positives.
+
+---
+
+## Future Roadmap
+
+- Support for `pyproject.toml`, `poetry.lock`, `go.mod`, and `Cargo.toml` dependency graphs.
+- SARIF 2.1.0 export and GitHub Pull Request check-run status comments.
+- Custom user-defined secret/Dockerfile policy rules per organization.
+- Diff-only PR scanning for large monorepos.
+
+---
+
+## Troubleshooting
+
+- **`403 Invalid or missing CSRF token` on forms:** Ensure cookies are enabled and `BASE_URL` matches the URL you are visiting (`http://localhost:8000` locally, `https://pipeguard.kishantech.me` in production). When `ENVIRONMENT=production`, session cookies require HTTPS (`https_only=True`).
+- **`ValueError` on startup in production:** `ENVIRONMENT=production` refuses to start unless `SECRET_KEY` is at least 16 non-default characters and `FERNET_KEY` is a valid 32-byte URL-safe base64 Fernet key.
+- **GitHub OAuth `redirect_uri_mismatch`:** Confirm the GitHub OAuth App callback URL matches `{BASE_URL}/auth/callback` exactly (no trailing slash).
+- **Neon SSL / connection errors:** Use Neon's **pooled** connection string (`-pooler` hostname) with `?sslmode=require` and run `alembic upgrade head` locally before deploying. If your Neon URL includes `channel_binding=require` and an older local libpq rejects it, remove `&channel_binding=require` while keeping `?sslmode=require`.
+- **Demo scan returns `429 Too Many Requests`:** The public `/demo` endpoint allows 5 scans per hour per IP. Sign in with GitHub for unlimited repository scans.
+- **Footer placeholder link:** Before sharing publicly, replace `https://github.com/YOUR_USERNAME/pipeguard` in `app/templates/base.html` with your actual repository URL.

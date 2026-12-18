@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — PipeGuard{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10">
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div>
+      <h1 class="text-2xl sm:text-3xl font-bold text-white">Security Dashboard</h1>
+      <p class="text-sm text-slate-400 mt-1">Connect GitHub repositories and run synchronous DevSecOps scans.</p>
+    </div>
+    <form method="post" action="/repos/connect" class="js-loading-form flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+      <input
+        type="text"
+        name="full_name"
+        placeholder="owner/repo or https://github.com/owner/repo"
+        required
+        class="px-3.5 py-2 rounded-lg bg-navy-900 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 sm:w-72"
+      />
+      <button type="submit" class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-navy-950 font-semibold text-sm transition whitespace-nowrap">
+        <svg class="js-btn-spinner hidden animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+        </svg>
+        <span class="js-btn-label" data-loading-text="Connecting...">Connect Repo</span>
+      </button>
+    </form>
+  </div>
+
+  {% if connect_error %}
+    <div class="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
+      {{ connect_error }}
+    </div>
+  {% endif %}
+
+  {% if github_error %}
+    <div class="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+      {{ github_error }}
+    </div>
+  {% endif %}
+
+  <section>
+    <h2 class="text-lg font-semibold text-white mb-4">Connected Repositories ({{ connected_repos|length }})</h2>
+    {% if connected_repos %}
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {% for repo in connected_repos %}
+          {% set last = latest_scores.get(repo.id) %}
+          {% set q_count = queued_counts.get(repo.id, 0) %}
+          <a href="/repos/{{ repo.id }}" class="block rounded-xl bg-navy-900 border border-slate-800 hover:border-cyan-500/50 p-5 transition">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <h3 class="font-semibold text-white truncate">{{ repo.full_name }}</h3>
+                <p class="text-xs text-slate-400 mt-1">Branch: <span class="text-slate-300">{{ repo.default_branch }}</span> &middot; {{ "Private" if repo.is_private else "Public" }}</p>
+              </div>
+              {% if last %}
+                <span class="shrink-0 px-2.5 py-1 rounded-lg text-xs font-bold {{ grade_badge_classes(last.grade) }}">
+                  {{ last.grade }} &middot; {{ last.score }}
+                </span>
+              {% else %}
+                <span class="shrink-0 px-2.5 py-1 rounded-lg text-xs bg-slate-800 text-slate-400">Not scanned</span>
+              {% endif %}
+            </div>
+            <div class="mt-4 flex items-center justify-between text-xs">
+              <span class="text-cyan-300 font-medium">Open scanner &rarr;</span>
+              {% if q_count > 0 %}
+                <span class="px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 font-medium">
+                  {{ q_count }} queued
+                </span>
+              {% endif %}
+            </div>
+          </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="rounded-xl border border-dashed border-slate-700 bg-navy-900/50 p-8 text-center text-sm text-slate-400">
+        No repositories connected yet. Connect one from your GitHub list below or paste <code class="text-cyan-300">owner/repo</code> above.
+      </div>
+    {% endif %}
+  </section>
+
+  <section>
+    <h2 class="text-lg font-semibold text-white mb-4">Your GitHub Repositories</h2>
+    {% if github_repos %}
+      <div class="overflow-hidden rounded-xl border border-slate-800 bg-navy-900">
+        <div class="divide-y divide-slate-800/80">
+          {% for gh_repo in github_repos %}
+            {% set full_name = gh_repo.get("full_name", "") %}
+            {% set connected = connected_map.get(full_name.lower()) %}
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-4 hover:bg-navy-800/40 transition">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="font-medium text-white">{{ full_name }}</span>
+                  <span class="text-[11px] px-2 py-0.5 rounded-full border {{ 'border-amber-500/30 bg-amber-500/10 text-amber-300' if gh_repo.get('private') else 'border-slate-700 bg-slate-800 text-slate-300' }}">
+                    {{ "Private" if gh_repo.get("private") else "Public" }}
+                  </span>
+                </div>
+                {% if gh_repo.get("description") %}
+                  <p class="text-xs text-slate-400 mt-1 line-clamp-1">{{ gh_repo.get("description") }}</p>
+                {% endif %}
+              </div>
+              <div>
+                {% if connected %}
+                  <a href="/repos/{{ connected.id }}" class="inline-flex items-center px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 text-xs font-semibold transition">
+                    View Scans
+                  </a>
+                {% else %}
+                  <form method="post" action="/repos/connect" class="js-loading-form inline">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                    <input type="hidden" name="full_name" value="{{ full_name }}" />
+                    <button type="submit" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-navy-950 text-xs font-bold transition">
+                      <svg class="js-btn-spinner hidden animate-spin h-3 w-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                      </svg>
+                      <span class="js-btn-label" data-loading-text="Connecting...">Connect</span>
+                    </button>
+                  </form>
+                {% endif %}
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    {% else %}
+      <div class="rounded-xl border border-slate-800 bg-navy-900/50 p-6 text-sm text-slate-400">
+        No GitHub repositories loaded. Use the manual connect form above to connect any accessible repository.
+      </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

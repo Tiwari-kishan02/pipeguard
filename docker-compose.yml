@@ -1,0 +1,32 @@
+# Local development only (production uses Vercel + Neon PostgreSQL)
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: pipeguard
+      POSTGRES_PASSWORD: pipeguard_dev_password
+      POSTGRES_DB: pipeguard
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pipeguard -d pipeguard"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://pipeguard:pipeguard_dev_password@db:5432/pipeguard
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:

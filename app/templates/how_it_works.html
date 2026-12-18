@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}How It Works — PipeGuard Architecture & Security{% endblock %}
+
+{% block head_extra %}
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-12">
+  <div class="max-w-3xl">
+    <span class="text-xs uppercase tracking-widest text-cyan-400 font-bold">Architecture &amp; Threat Model</span>
+    <h1 class="text-3xl sm:text-4xl font-extrabold text-white mt-2">How PipeGuard Works Under the Hood</h1>
+    <p class="text-slate-300 mt-3 leading-relaxed">
+      PipeGuard is engineered specifically for serverless Vercel + Neon PostgreSQL execution: zero background workers, strict resource bounds (&lt;30s), zero raw secret persistence, and defense-in-depth at every boundary.
+    </p>
+  </div>
+
+  <section class="rounded-2xl bg-navy-900 border border-slate-800 p-6 overflow-x-auto">
+    <div class="flex items-center justify-between gap-2 mb-4">
+      <h2 class="text-lg font-bold text-white">System Architecture</h2>
+      <span class="mermaid-loading inline-flex items-center gap-1.5 text-xs text-cyan-300">
+        <svg class="animate-spin h-3.5 w-3.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+        </svg>
+        <span>Rendering diagram...</span>
+      </span>
+    </div>
+    <pre class="mermaid">
+flowchart LR
+    Browser["Browser (Jinja2 + HTMX + Chart.js)"] -->|Signed Cookie + CSRF| FastAPI["Vercel Serverless (FastAPI)"]
+    Webhook["GitHub Push Webhook"] -->|HMAC-SHA256| FastAPI
+    Cron["Vercel Daily Cron"] -->|Bearer CRON_SECRET| FastAPI
+    FastAPI -->|OAuth + Zipball API to /tmp| GitHub["GitHub REST API"]
+    FastAPI -->|Single Batched POST| OSV["OSV.dev /v1/querybatch"]
+    FastAPI -->|NullPool + pool_pre_ping| Neon["Neon PostgreSQL"]
+    </pre>
+  </section>
+
+  <section class="grid grid-cols-1 md:grid-cols-2 gap-6">
+    <div class="rounded-2xl bg-navy-900 border border-slate-800 p-6 space-y-3">
+      <h3 class="text-lg font-bold text-emerald-300">Secret Handling &amp; Token Encryption</h3>
+      <ul class="text-sm text-slate-300 space-y-2 list-disc list-inside">
+        <li><strong>Never store raw secrets:</strong> Matched credentials are immediately masked to <code class="text-cyan-300">abcd****</code> before leaving the scanner.</li>
+        <li><strong>Fernet at rest:</strong> GitHub OAuth tokens are encrypted with <code class="text-cyan-300">FERNET_KEY</code> before persisting to PostgreSQL.</li>
+        <li><strong>Stateless sessions:</strong> Starlette <code class="text-cyan-300">SessionMiddleware</code> signs cookies with HMAC (<code class="text-cyan-300">HttpOnly</code>, <code class="text-cyan-300">SameSite=Lax</code>, <code class="text-cyan-300">Secure</code> in prod).</li>
+      </ul>
+    </div>
+
+    <div class="rounded-2xl bg-navy-900 border border-slate-800 p-6 space-y-3">
+      <h3 class="text-lg font-bold text-cyan-300">Archive &amp; Serverless Hardening</h3>
+      <ul class="text-sm text-slate-300 space-y-2 list-disc list-inside">
+        <li><strong>No <code class="text-cyan-300">git clone</code>:</strong> Uses GitHub Zipball REST API extracted to <code class="text-cyan-300">/tmp</code> and deleted in a <code class="text-cyan-300">finally</code> block.</li>
+        <li><strong>Zip-slip &amp; zip-bomb guards:</strong> Rejects <code class="text-cyan-300">..</code> traversal, symlinks, &gt;25 MB archives, &gt;1,500 files, and &gt;500 KB files.</li>
+        <li><strong>Strict URL validation:</strong> Accepts only <code class="text-cyan-300">https://github.com/owner/repo</code> or <code class="text-cyan-300">owner/repo</code> to eliminate SSRF.</li>
+      </ul>
+    </div>
+
+    <div class="rounded-2xl bg-navy-900 border border-slate-800 p-6 space-y-3">
+      <h3 class="text-lg font-bold text-amber-300">Scoring Model (0&ndash;100, A&ndash;F)</h3>
+      <p class="text-sm text-slate-300 leading-relaxed">
+        Scans start at 100 and deduct: <strong>Critical (-20)</strong>, <strong>High (-10)</strong>, <strong>Medium (-5)</strong>, <strong>Low (-2)</strong>. Penalties per distinct <code class="text-cyan-300">rule_id</code> are capped at 30 points so a single noisy rule cannot mask or dominate other risk categories.
+      </p>
+    </div>
+
+    <div class="rounded-2xl bg-navy-900 border border-slate-800 p-6 space-y-3">
+      <h3 class="text-lg font-bold text-rose-300">Web &amp; API Protections</h3>
+      <ul class="text-sm text-slate-300 space-y-2 list-disc list-inside">
+        <li><strong>CSRF protection:</strong> Required on all state-changing forms and HTMX <code class="text-cyan-300">X-CSRF-Token</code> headers.</li>
+        <li><strong>Constant-time signatures:</strong> GitHub webhooks (<code class="text-cyan-300">X-Hub-Signature-256</code>) and Cron bearer tokens use <code class="text-cyan-300">hmac.compare_digest</code>.</li>
+        <li><strong>Privacy-preserving rate limit:</strong> Public demo limits 5 scans/hr using SHA-256 hashed IPs in PostgreSQL.</li>
+      </ul>
+    </div>
+  </section>
+</div>
+{% endblock %}

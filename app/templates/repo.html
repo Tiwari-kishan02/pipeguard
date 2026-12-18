@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+{% block title %}{{ repo.full_name }} — PipeGuard{% endblock %}
+
+{% block head_extra %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+  <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+    <div>
+      <div class="flex items-center gap-2 text-xs text-slate-400 mb-1">
+        <a href="/dashboard" class="hover:text-cyan-300">&larr; Dashboard</a>
+        <span>/</span>
+        <span>{{ "Private" if repo.is_private else "Public" }}</span>
+      </div>
+      <h1 class="text-2xl sm:text-3xl font-bold text-white break-words">{{ repo.full_name }}</h1>
+      <p class="text-xs text-slate-400 mt-1">Default branch: <code class="text-cyan-300">{{ repo.default_branch }}</code></p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-3">
+      <button
+        type="button"
+        hx-post="/repos/{{ repo.id }}/scan"
+        hx-indicator="#scan-spinner"
+        hx-disabled-elt="this"
+        class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-navy-950 font-bold text-sm transition shadow-lg shadow-emerald-500/20"
+      >
+        <span>Scan Now</span>
+      </button>
+
+      {% if queued_count > 0 %}
+        <button
+          type="button"
+          hx-post="/repos/{{ repo.id }}/run-queued"
+          hx-indicator="#scan-spinner"
+          hx-disabled-elt="this"
+          class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-300 font-semibold text-sm transition"
+        >
+          Run Queued Scans ({{ queued_count }})
+        </button>
+      {% endif %}
+
+      <div id="scan-spinner" class="htmx-indicator items-center gap-2 px-3 py-2 rounded-lg bg-navy-900 border border-cyan-500/40 text-xs text-cyan-300">
+        <svg class="animate-spin h-4 w-4 text-cyan-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+        </svg>
+        <span>Fetching zipball &amp; scanning (up to 30s)...</span>
+      </div>
+    </div>
+  </div>
+
+  {% if display_scan and display_scan.status == "failed" %}
+    <div class="rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 text-sm text-rose-200">
+      <strong>Last scan failed:</strong> {{ display_scan.error_message or "Unknown error." }}
+    </div>
+  {% endif %}
+
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div class="rounded-2xl bg-navy-900 border border-slate-800 p-6 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between">
+          <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Security Score</span>
+          {% if display_scan and display_scan.status == "completed" %}
+            <span class="px-3 py-1 rounded-lg text-sm font-black {{ grade_badge_classes(display_scan.grade) }}">
+              Grade {{ display_scan.grade }}
+            </span>
+          {% endif %}
+        </div>
+        <div class="mt-4 flex items-baseline gap-2">
+          <span class="text-5xl font-black text-white">
+            {{ display_scan.score if display_scan and display_scan.score is not none else "—" }}
+          </span>
+          <span class="text-slate-400 text-sm">/ 100</span>
+        </div>
+        {% if display_scan and display_scan.status == "completed" %}
+          <p class="text-xs text-slate-400 mt-2">{{ display_scan.files_scanned }} files scanned</p>
+          <div class="mt-5 grid grid-cols-2 gap-2 text-xs">
+            <div class="rounded-lg bg-rose-500/10 border border-rose-500/30 px-3 py-2 text-rose-300">Critical: <strong>{{ display_scan.critical_count }}</strong></div>
+            <div class="rounded-lg bg-orange-500/10 border border-orange-500/30 px-3 py-2 text-orange-300">High: <strong>{{ display_scan.high_count }}</strong></div>
+            <div class="rounded-lg bg-amber-500/10 border border-amber-500/30 px-3 py-2 text-amber-300">Medium: <strong>{{ display_scan.medium_count }}</strong></div>
+            <div class="rounded-lg bg-sky-500/10 border border-sky-500/30 px-3 py-2 text-sky-300">Low: <strong>{{ display_scan.low_count }}</strong></div>
+          </div>
+        {% endif %}
+      </div>
+
+      {% if display_scan and display_scan.status == "completed" %}
+        <div class="mt-6 pt-4 border-t border-slate-800 flex items-center gap-3 text-xs">
+          <a href="/scans/{{ display_scan.id }}/export.json" class="px-3 py-1.5 rounded-lg bg-navy-800 hover:bg-navy-700 border border-slate-700 text-slate-200 font-medium transition">
+            Export JSON
+          </a>
+          <a href="/scans/{{ display_scan.id }}/report" class="px-3 py-1.5 rounded-lg bg-navy-800 hover:bg-navy-700 border border-slate-700 text-cyan-300 font-medium transition">
+            Printable Report
+          </a>
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="lg:col-span-2 rounded-2xl bg-navy-900 border border-slate-800 p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-400">Score Trend History</h2>
+        <span class="text-xs text-slate-500">Last {{ chart_labels|length }} completed scan(s)</span>
+      </div>
+      {% if chart_labels %}
+        <div class="h-56">
+          <canvas
+            id="scoreTrendChart"
+            data-labels='{{ chart_labels | tojson }}'
+            data-scores='{{ chart_scores | tojson }}'
+          ></canvas>
+        </div>
+      {% else %}
+        <div class="h-56 flex items-center justify-center text-sm text-slate-500 border border-dashed border-slate-800 rounded-xl">
+          Complete at least one scan to plot security score history.
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <section class="space-y-4">
+    <h2 class="text-xl font-bold text-white">Findings</h2>
+    {% set scan = display_scan %}
+    {% include "partials/findings_table.html" %}
+  </section>
+
+  <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div class="lg:col-span-2 rounded-2xl bg-navy-900 border border-slate-800 p-6">
+      <h2 class="text-lg font-bold text-white mb-4">Scan History</h2>
+      {% if scans %}
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-slate-800 text-xs">
+            <thead class="text-slate-400 uppercase">
+              <tr>
+                <th class="py-2 text-left">Scan</th>
+                <th class="py-2 text-left">Trigger</th>
+                <th class="py-2 text-left">Status</th>
+                <th class="py-2 text-left">Score</th>
+                <th class="py-2 text-left">When</th>
+                <th class="py-2 text-right">Exports</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800/70">
+              {% for s in scans %}
+                <tr>
+                  <td class="py-2.5 font-mono text-slate-300">#{{ s.id }}{% if s.commit_sha %} ({{ s.commit_sha[:7] }}){% endif %}</td>
+                  <td class="py-2.5 text-slate-400">{{ s.trigger }}</td>
+                  <td class="py-2.5">
+                    {% set status_cls = {
+                      'completed': 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30',
+                      'queued': 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30',
+                      'running': 'bg-amber-500/15 text-amber-300 border border-amber-500/30',
+                      'failed': 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
+                    }.get(s.status, 'bg-slate-800 text-slate-200 border border-slate-700') %}
+                    <span class="px-2 py-0.5 rounded-full text-[11px] font-medium {{ status_cls }}">{{ s.status }}</span>
+                  </td>
+                  <td class="py-2.5 font-bold text-white">
+                    {% if s.score is not none %}{{ s.score }} ({{ s.grade }}){% else %}&mdash;{% endif %}
+                  </td>
+                  <td class="py-2.5 text-slate-400">{{ s.created_at.strftime("%Y-%m-%d %H:%M UTC") }}</td>
+                  <td class="py-2.5 text-right space-x-2">
+                    {% if s.status == "completed" %}
+                      <a href="/scans/{{ s.id }}/export.json" class="text-cyan-300 hover:underline">JSON</a>
+                      <a href="/scans/{{ s.id }}/report" class="text-emerald-300 hover:underline">HTML</a>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="rounded-xl border border-dashed border-slate-700 bg-navy-950/40 p-8 text-center text-sm text-slate-400">
+          No scans recorded yet. Click <strong class="text-emerald-300">Scan Now</strong> above to run your first scan.
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="rounded-2xl bg-navy-900 border border-slate-800 p-6 space-y-3">
+      <h2 class="text-lg font-bold text-white">GitHub Push Webhook</h2>
+      <p class="text-xs text-slate-400 leading-relaxed">
+        Add a webhook in your GitHub repository settings so pushes automatically queue scans:
+      </p>
+      <div class="space-y-2 text-xs">
+        <div>
+          <span class="text-slate-400">Payload URL:</span>
+          <code class="block mt-1 p-2 rounded bg-navy-950 border border-slate-800 text-cyan-300 break-all">{{ webhook_url }}</code>
+        </div>
+        <div>
+          <span class="text-slate-400">Content type:</span>
+          <code class="text-slate-200 ml-1">application/json</code>
+        </div>
+        <div>
+          <span class="text-slate-400">Secret:</span>
+          <span class="text-slate-300 ml-1">Configured <code class="text-cyan-300">WEBHOOK_SECRET</code></span>
+        </div>
+        <div>
+          <span class="text-slate-400">Events:</span>
+          <span class="text-slate-300 ml-1">Just the <code class="text-emerald-300">push</code> event</span>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}
