@@ -242,7 +242,7 @@ def test_health_how_it_works_and_404_pages(client):
 
     landing = client.get("/")
     assert landing.status_code == 200
-    assert "https://github.com/YOUR_USERNAME/pipeguard" in landing.text
+    assert "https://github.com/Tiwari-kishan02/pipeguard" in landing.text
 
     from api.index import app as vercel_app
 

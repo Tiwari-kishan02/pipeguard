@@ -195,4 +195,3 @@ export DATABASE_URL="postgresql://<user>:<password>@<ep-xxx-pooler>.<region>.aws
 - **GitHub OAuth `redirect_uri_mismatch`:** Confirm the GitHub OAuth App callback URL matches `{BASE_URL}/auth/callback` exactly (no trailing slash).
 - **Neon SSL / connection errors:** Use Neon's **pooled** connection string (`-pooler` hostname) with `?sslmode=require` and run `alembic upgrade head` locally before deploying. If your Neon URL includes `channel_binding=require` and an older local libpq rejects it, remove `&channel_binding=require` while keeping `?sslmode=require`.
 - **Demo scan returns `429 Too Many Requests`:** The public `/demo` endpoint allows 5 scans per hour per IP. Sign in with GitHub for unlimited repository scans.
-- **Footer placeholder link:** Before sharing publicly, replace `https://github.com/YOUR_USERNAME/pipeguard` in `app/templates/base.html` with your actual repository URL.

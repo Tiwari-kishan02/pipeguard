@@ -4,17 +4,14 @@ Follow these steps in order after cloning/opening `C:\dev\pipeguard`. Never comm
 
 ## 1. Create GitHub Repository & Push Code
 
-1. Create a new empty repository on GitHub named `pipeguard` (do **not** initialize with README or `.gitignore`).
-2. Copy the repository HTTPS URL, e.g. `https://github.com/<your-username>/pipeguard.git`.
-3. Run from `C:\dev\pipeguard` in PowerShell:
+1. Repository URL: `https://github.com/Tiwari-kishan02/pipeguard`.
+2. To push updates from `C:\dev\pipeguard` in PowerShell:
 
 ```powershell
-git remote add origin https://github.com/<your-username>/pipeguard.git
+git remote add origin https://github.com/Tiwari-kishan02/pipeguard.git
 git branch -M main
 git push -u origin main
 ```
-
-4. *(Optional)* Update the footer placeholder link (`https://github.com/YOUR_USERNAME/pipeguard`) in `app/templates/base.html` to point to your real repo URL, then commit and push.
 
 ## 2. Create Neon PostgreSQL Database & Run Migrations
 
