@@ -224,10 +224,10 @@ def test_cron_run_queued_auth_and_execution(client, db_session, monkeypatch):
 
 
 def test_health_how_it_works_and_404_pages(client):
-    """Health check, architecture page, and custom 404 page render properly."""
+    """Health check is DB-independent; architecture and custom 404 pages render properly."""
     health = client.get("/health")
     assert health.status_code == 200
-    assert health.json() == {"status": "ok", "database": "connected"}
+    assert health.json() == {"status": "ok"}
 
     how = client.get("/how-it-works")
     assert how.status_code == 200
@@ -247,6 +247,56 @@ def test_health_how_it_works_and_404_pages(client):
     from api.index import app as vercel_app
 
     assert vercel_app.title == "PipeGuard"
+
+
+def test_diagnostics_endpoint_auth_and_safe_output(client):
+    """Diagnostics requires CRON_SECRET and returns booleans and names without secret values."""
+    unauth = client.get("/api/diagnostics")
+    assert unauth.status_code == 401
+
+    wrong = client.get("/api/diagnostics", headers={"Authorization": "Bearer wrong-secret"})
+    assert wrong.status_code == 401
+
+    ok = client.get("/api/diagnostics", headers={"Authorization": "Bearer test-cron-secret"})
+    assert ok.status_code == 200
+    payload = ok.json()
+    assert isinstance(payload["config_valid"], bool)
+    assert isinstance(payload["database_reachable"], bool)
+    assert isinstance(payload["migrations_at_head"], bool)
+    assert payload["templates_found"] is True
+    assert payload["static_found"] is True
+    assert payload["rules_found"] is True
+    assert isinstance(payload["python_version"], str)
+    raw_text = ok.text
+    assert "test-cron-secret" not in raw_text
+    assert "test-webhook-secret" not in raw_text
+    assert "test-secret-key" not in raw_text
+
+
+def test_api_index_fallback_app_exposes_safe_diagnostics(monkeypatch):
+    """Startup fallback app names affected env var without leaking its value."""
+    from fastapi.testclient import TestClient
+
+    from api.index import _build_fallback_app
+
+    secret_val = "super-sensitive-never-print-this-123"
+    monkeypatch.setenv("CRON_SECRET", "diag-cron-token")
+    monkeypatch.setenv("FERNET_KEY", secret_val)
+
+    fb = _build_fallback_app(ValueError("Invalid production configuration: FERNET_KEY invalid."))
+    fb_client = TestClient(fb)
+
+    health = fb_client.get("/health")
+    assert health.status_code == 503
+    assert "FERNET_KEY" in health.json()["affected_vars"]
+    assert secret_val not in health.text
+
+    assert fb_client.get("/api/diagnostics").status_code == 401
+    diag = fb_client.get("/api/diagnostics", headers={"Authorization": "Bearer diag-cron-token"})
+    assert diag.status_code == 200
+    assert diag.json()["config_valid"] is False
+    assert "FERNET_KEY" in diag.json()["affected_vars"]
+    assert secret_val not in diag.text
 
 
 def test_queued_and_failed_scan_findings_empty_states(client, db_session):

@@ -1,4 +1,4 @@
-"""SQLAlchemy 2.0 database engine and session management (serverless-ready)."""
+"""SQLAlchemy 2.0 database engine and session management (serverless-ready, lazy init)."""
 
 from collections.abc import Generator
 
@@ -13,10 +13,13 @@ class Base(DeclarativeBase):
     """Declarative base for all ORM models."""
 
 
+_engine: Engine | None = None
+_session_factory: sessionmaker[Session] | None = None
+
+
 def create_db_engine(database_url: str | None = None) -> Engine:
     """Create a SQLAlchemy engine using NullPool for serverless compatibility."""
-    settings = get_settings()
-    url = database_url or settings.DATABASE_URL
+    url = (database_url if database_url is not None else get_settings().DATABASE_URL).strip()
     if url.startswith("postgres://"):
         url = "postgresql://" + url[len("postgres://") :]
 
@@ -34,13 +37,30 @@ def create_db_engine(database_url: str | None = None) -> Engine:
     )
 
 
-engine = create_db_engine()
-SessionLocal = sessionmaker(
-    bind=engine,
-    autoflush=False,
-    autocommit=False,
-    expire_on_commit=False,
-)
+def get_engine() -> Engine:
+    """Lazily initialize and return the global SQLAlchemy engine."""
+    global _engine
+    if _engine is None:
+        _engine = create_db_engine()
+    return _engine
+
+
+def get_session_factory() -> sessionmaker[Session]:
+    """Lazily initialize and return the global sessionmaker bound to get_engine()."""
+    global _session_factory
+    if _session_factory is None:
+        _session_factory = sessionmaker(
+            bind=get_engine(),
+            autoflush=False,
+            autocommit=False,
+            expire_on_commit=False,
+        )
+    return _session_factory
+
+
+def SessionLocal() -> Session:
+    """Create a new database session using the lazily initialized session factory."""
+    return get_session_factory()()
 
 
 def get_db() -> Generator[Session, None, None]:
