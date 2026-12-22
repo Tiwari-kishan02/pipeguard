@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}{{ rule.title }} — PipeGuard Academy{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <a href="/academy" class="text-xs text-cyan-300 hover:underline">&larr; Back to Academy</a>
+      <div class="flex flex-wrap items-center gap-2 mt-2">
+        <span class="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase {{ severity_badge_classes(rule.severity) }}">{{ rule.severity }}</span>
+        <span class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-xs text-cyan-300 font-mono">{{ rule.category }}</span>
+        <span class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-xs text-slate-300 font-mono">{{ rule.cwe }}</span>
+        <span class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-xs text-slate-300 font-mono">{{ rule.owasp }}</span>
+        {% if rule.autofix_available %}
+          <span class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-semibold">Auto-fix available</span>
+        {% endif %}
+      </div>
+      <h1 class="text-2xl sm:text-3xl font-extrabold text-white mt-3">{{ rule.title }}</h1>
+      <p class="text-xs font-mono text-slate-500 mt-1">Rule ID: {{ rule.rule_id }}</p>
+    </div>
+
+    {% if user %}
+      {% include "partials/lesson_complete_btn.html" %}
+    {% else %}
+      <a href="/auth/login" class="px-4 py-2 rounded-lg bg-navy-800 border border-slate-700 text-xs text-cyan-300 hover:bg-navy-700 transition">Sign in to track progress</a>
+    {% endif %}
+  </div>
+
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+    <div class="rounded-2xl bg-navy-900 border border-slate-800 p-6 space-y-2">
+      <h2 class="text-sm font-bold uppercase tracking-wider text-cyan-300">What It Is</h2>
+      <p class="text-sm text-slate-200 leading-relaxed">{{ rule.description }}</p>
+      <p class="text-xs text-emerald-300 bg-emerald-500/5 border border-emerald-500/20 rounded-lg p-3 mt-3">
+        <strong>Beginner takeaway:</strong> {{ rule.beginner_explanation }}
+      </p>
+    </div>
+    <div class="rounded-2xl bg-navy-900 border border-slate-800 p-6 space-y-3">
+      <div>
+        <h2 class="text-sm font-bold uppercase tracking-wider text-rose-300">Why It Is Dangerous</h2>
+        <p class="text-sm text-slate-300 mt-1 leading-relaxed">{{ rule.why_dangerous }}</p>
+      </div>
+      <div class="pt-3 border-t border-slate-800">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-amber-300">How an Attacker Could Abuse It (Conceptual)</h3>
+        <p class="text-xs text-slate-400 mt-1 leading-relaxed">{{ rule.how_attacker_abuses_it }}</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+    <div class="rounded-2xl bg-navy-900 border border-rose-500/30 overflow-hidden">
+      <div class="px-4 py-2.5 bg-rose-500/10 border-b border-rose-500/20 text-xs font-bold text-rose-300">Vulnerable Code</div>
+      <pre class="p-4 text-xs text-rose-100 overflow-x-auto font-mono leading-relaxed"><code>{{ rule.bad_example }}</code></pre>
+    </div>
+    <div class="rounded-2xl bg-navy-900 border border-emerald-500/30 overflow-hidden">
+      <div class="px-4 py-2.5 bg-emerald-500/10 border-b border-emerald-500/20 text-xs font-bold text-emerald-300">Secure Code</div>
+      <pre class="p-4 text-xs text-emerald-100 overflow-x-auto font-mono leading-relaxed"><code>{{ rule.good_example }}</code></pre>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+    <div class="rounded-2xl bg-navy-900 border border-slate-800 p-6">
+      <h2 class="text-sm font-bold uppercase tracking-wider text-emerald-300 mb-3">How to Fix (Step by Step)</h2>
+      <ol class="list-decimal list-inside space-y-2 text-sm text-slate-300">
+        {% for step in rule.fix_steps %}
+          <li>{{ step }}</li>
+        {% endfor %}
+      </ol>
+    </div>
+    <div class="rounded-2xl bg-navy-900 border border-slate-800 p-6 space-y-4">
+      <div>
+        <h2 class="text-sm font-bold uppercase tracking-wider text-cyan-300">How to Test Your Fix</h2>
+        <p class="text-sm text-slate-300 mt-1.5 leading-relaxed">{{ rule.how_to_test }}</p>
+      </div>
+      {% if rule.references %}
+        <div class="pt-3 border-t border-slate-800">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">References</h3>
+          <ul class="space-y-1 text-xs">
+            {% for label, href in rule.references %}
+              <li><a href="{{ href }}" target="_blank" rel="noopener noreferrer" class="text-cyan-300 hover:underline">{{ label }} &nearr;</a></li>
+            {% endfor %}
+          </ul>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if rule.quiz %}
+    <section class="rounded-2xl bg-navy-900 border border-cyan-500/30 p-6 space-y-5">
+      <div>
+        <h2 class="text-lg font-bold text-white">Quick Self-Check Quiz</h2>
+        <p class="text-xs text-slate-400 mt-0.5">Checked right in your browser — test your understanding.</p>
+      </div>
+      {% for q in rule.quiz %}
+        {% set q_idx = loop.index0 %}
+        <div class="js-quiz-question rounded-xl bg-navy-950/70 border border-slate-800 p-4 space-y-3" data-correct="{{ q.correct_index }}" data-explanation="{{ q.explanation }}">
+          <p class="text-sm font-semibold text-white">{{ loop.index }}. {{ q.question }}</p>
+          <div class="grid grid-cols-1 gap-2">
+            {% for opt in q.options %}
+              <button type="button" data-option-index="{{ loop.index0 }}" class="js-quiz-opt text-left px-3.5 py-2 rounded-lg bg-navy-800 hover:bg-navy-700 border border-slate-700 text-xs text-slate-200 transition">
+                {{ opt }}
+              </button>
+            {% endfor %}
+          </div>
+          <p class="js-quiz-feedback hidden text-xs rounded-lg p-2.5"></p>
+        </div>
+      {% endfor %}
+    </section>
+  {% endif %}
+</div>
+{% endblock %}

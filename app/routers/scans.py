@@ -10,6 +10,7 @@ from app.models.user import User
 from app.schemas.scan import FindingItem, ScanExport, ScanSummary
 from app.services.auth import get_current_user_optional
 from app.services.crypto import get_or_create_csrf_token
+from app.services.findings_view import build_findings_view
 from app.templating import templates
 
 router = APIRouter(prefix="/scans", tags=["scans"])
@@ -51,23 +52,18 @@ def filter_scan_findings(
     scan_id: int,
     request: Request,
     severity: str = "all",
+    category: str = "all",
+    file: str = "",
     user: User | None = Depends(get_current_user_optional),
     db: Session = Depends(get_db),
 ):
-    """HTMX partial returning severity-filtered findings table rows."""
+    """HTMX partial returning grouped, filtered findings with Learn and Fix badges."""
     scan = _get_authorized_scan(scan_id, user, db)
-    findings = list(scan.findings)
-    if severity in {"critical", "high", "medium", "low"}:
-        findings = [f for f in findings if f.severity == severity]
-
+    view = build_findings_view(scan, severity=severity, category=category, file_query=file)
     return templates.TemplateResponse(
         request,
         "partials/findings_table.html",
-        {
-            "scan": scan,
-            "findings": findings,
-            "active_severity": severity,
-        },
+        {"scan": scan, **view},
     )
 
 

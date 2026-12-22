@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
+from app.rules.catalog import get_rule_meta
+from app.scanners.common import is_test_or_docs_path, make_fingerprint
 from app.schemas.scan import FindingItem, Severity
 
 _RULES_PATH = Path(__file__).resolve().parent.parent / "rules" / "secret_rules.json"
@@ -25,6 +27,26 @@ _PLACEHOLDER_MARKERS = (
     "test_password",
     "password123",
     "****",
+    "not-a-secret",
+    "not_a_secret",
+    "mysecret",
+    "my-secret",
+    "hunter2",
+    "foobar",
+    "fake_",
+    "mock_",
+    "dev-only",
+    "dev_only",
+    "testing",
+    "insecure",
+    "secret-key",
+    "secret_key",
+    "123456789",
+    "abcdefgh",
+    "the-secret",
+    "secretkey",
+    "very-secret",
+    "topsecret",
 )
 
 _ENTROPY_ASSIGNMENT_RE = re.compile(
@@ -121,11 +143,13 @@ def scan_text_for_secrets(
     findings: list[FindingItem] = []
     seen: set[tuple[int, str]] = set()
 
-    # Skip lockfiles and test fixtures named explicitly if needed, but keep normal files
+    # Skip lockfiles
     lower_path = file_path.lower()
-    is_lockfile = lower_path.endswith(("package-lock.json", "poetry.lock", "yarn.lock"))
+    is_lockfile = lower_path.endswith(("package-lock.json", "poetry.lock", "yarn.lock", "uv.lock"))
     if is_lockfile:
         return findings
+
+    in_tests = is_test_or_docs_path(file_path)
 
     for line_no, line in enumerate(content.splitlines(), start=1):
         if not line.strip() or len(line) > 2000:
@@ -141,28 +165,45 @@ def scan_text_for_secrets(
             except IndexError:
                 raw_value = match.group(0)
 
-            if rule.rule_id == "generic-password-config" and _is_placeholder(raw_value):
-                continue
+            if rule.rule_id == "generic-password-config":
+                if _is_placeholder(raw_value):
+                    continue
+                if in_tests:
+                    continue
 
             key = (line_no, rule.rule_id)
             if key in seen:
                 continue
             seen.add(key)
             matched_this_line = True
+            meta = get_rule_meta(rule.rule_id)
+            masked = mask_secret(raw_value)
+            sev: Severity = "low" if in_tests else rule.severity
+            note = (
+                "Located in tests/docs/examples — downgraded to low severity." if in_tests else None
+            )
             findings.append(
                 FindingItem(
                     scanner_type="secret",
                     rule_id=rule.rule_id,
-                    severity=rule.severity,
+                    severity=sev,
+                    category="security",
+                    cwe=meta.cwe,
+                    owasp=meta.owasp,
                     file_path=file_path,
                     line_number=line_no,
-                    masked_preview=mask_secret(raw_value),
+                    masked_preview=masked,
+                    code_snippet=None,  # NEVER store raw secret-bearing lines
+                    autofix_available=False,
+                    in_test_or_docs=in_tests,
+                    note=note,
+                    fingerprint=make_fingerprint(rule.rule_id, file_path, line_no, masked),
                     description=rule.description,
                     fix_suggestion=rule.fix_suggestion,
                 )
             )
 
-        if not matched_this_line:
+        if not matched_this_line and not in_tests:
             entropy_match = _ENTROPY_ASSIGNMENT_RE.search(line)
             if entropy_match:
                 candidate = entropy_match.group(1)
@@ -174,15 +215,26 @@ def scan_text_for_secrets(
                     key = (line_no, "high-entropy-secret")
                     if key not in seen:
                         seen.add(key)
+                        meta = get_rule_meta("high-entropy-secret")
+                        masked = mask_secret(candidate)
                         findings.append(
                             FindingItem(
                                 scanner_type="secret",
                                 rule_id="high-entropy-secret",
                                 severity="medium",
+                                category="security",
+                                cwe=meta.cwe,
+                                owasp=meta.owasp,
                                 file_path=file_path,
                                 line_number=line_no,
-                                masked_preview=mask_secret(candidate),
-                                description=("High-entropy string assigned to credential variable"),
+                                masked_preview=masked,
+                                code_snippet=None,  # NEVER store raw secret-bearing lines
+                                autofix_available=False,
+                                in_test_or_docs=False,
+                                fingerprint=make_fingerprint(
+                                    "high-entropy-secret", file_path, line_no, masked
+                                ),
+                                description="High-entropy string assigned to credential variable",
                                 fix_suggestion=(
                                     "Verify if this is a live secret; if so, rotate it and load "
                                     "from environment variables."

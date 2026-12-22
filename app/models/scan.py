@@ -33,6 +33,12 @@ class Scan(Base):
     high_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     medium_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     low_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    info_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    detected_stack: Mapped[str | None] = mapped_column(Text, nullable=True)
+    scanner_versions: Mapped[str | None] = mapped_column(Text, nullable=True)
+    score_breakdown_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    fixed_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    new_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, index=True, nullable=False

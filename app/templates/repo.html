@@ -15,7 +15,12 @@
         <span>{{ "Private" if repo.is_private else "Public" }}</span>
       </div>
       <h1 class="text-2xl sm:text-3xl font-bold text-white break-words">{{ repo.full_name }}</h1>
-      <p class="text-xs text-slate-400 mt-1">Default branch: <code class="text-cyan-300">{{ repo.default_branch }}</code></p>
+      <div class="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-400">
+        <span>Branch: <code class="text-cyan-300">{{ repo.default_branch }}</code></span>
+        {% for tech in repo_stack %}
+          <span class="px-2 py-0.5 rounded-full bg-navy-800 border border-slate-700 text-cyan-300 text-[11px] font-medium">{{ tech }}</span>
+        {% endfor %}
+      </div>
     </div>
 
     <div class="flex flex-wrap items-center gap-3">
@@ -26,8 +31,14 @@
         hx-disabled-elt="this"
         class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-navy-950 font-bold text-sm transition shadow-lg shadow-emerald-500/20"
       >
-        <span>Scan Now</span>
+        <span>Analyse Now</span>
       </button>
+
+      {% if display_scan and display_scan.status == "completed" and autofix_count > 0 %}
+        <a href="/repos/{{ repo.id }}/autofix" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-300 font-semibold text-sm transition">
+          Review Auto-Fixes ({{ autofix_count }})
+        </a>
+      {% endif %}
 
       {% if queued_count > 0 %}
         <button
@@ -76,6 +87,13 @@
         </div>
         {% if display_scan and display_scan.status == "completed" %}
           <p class="text-xs text-slate-400 mt-2">{{ display_scan.files_scanned }} files scanned</p>
+          {% if display_scan.fixed_count or display_scan.new_count %}
+            <div class="mt-2 inline-flex items-center gap-2 text-[11px] px-2.5 py-1 rounded-full bg-navy-950 border border-slate-800">
+              <span class="text-emerald-300 font-semibold">{{ display_scan.fixed_count }} fixed</span>
+              <span class="text-slate-600">&middot;</span>
+              <span class="text-amber-300 font-semibold">{{ display_scan.new_count }} new</span>
+            </div>
+          {% endif %}
           <div class="mt-5 grid grid-cols-2 gap-2 text-xs">
             <div class="rounded-lg bg-rose-500/10 border border-rose-500/30 px-3 py-2 text-rose-300">Critical: <strong>{{ display_scan.critical_count }}</strong></div>
             <div class="rounded-lg bg-orange-500/10 border border-orange-500/30 px-3 py-2 text-orange-300">High: <strong>{{ display_scan.high_count }}</strong></div>
@@ -117,6 +135,63 @@
       {% endif %}
     </div>
   </div>
+
+  {% if fix_first %}
+    <section class="rounded-2xl bg-navy-900 border border-amber-500/30 p-6 space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="text-sm font-bold uppercase tracking-wider text-amber-300">Fix These First (Top {{ fix_first|length }})</h2>
+        <span class="text-[11px] text-slate-400">Ranked by severity &amp; ease of fix</span>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+        {% for g in fix_first %}
+          <div class="rounded-xl bg-navy-950/70 border border-slate-800 p-3.5 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase {{ severity_badge_classes(g.severity) }}">{{ g.severity }}</span>
+              {% if g.autofix_available %}
+                <span class="text-[10px] text-emerald-300 font-semibold">Auto-fix</span>
+              {% endif %}
+            </div>
+            <div class="text-xs font-bold text-white leading-snug">{{ g.title }}</div>
+            <div class="flex items-center justify-between text-[11px] text-slate-400">
+              <span>{{ g.occurrences|length }} occurrence{{ '' if g.occurrences|length == 1 else 's' }}</span>
+              <a href="/academy/rules/{{ g.rule_id }}" class="text-cyan-300 hover:underline">Learn &rarr;</a>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+
+  {% if deductions %}
+    <details class="rounded-2xl bg-navy-900 border border-slate-800 overflow-hidden">
+      <summary class="px-6 py-4 cursor-pointer text-sm font-bold text-white hover:bg-navy-800/40 transition flex items-center justify-between">
+        <span>Score Breakdown &mdash; How {{ display_scan.score }}/100 Was Calculated</span>
+        <span class="text-xs text-cyan-300 font-normal">Starts at 100 &middot; capped per rule</span>
+      </summary>
+      <div class="border-t border-slate-800 overflow-x-auto">
+        <table class="min-w-full divide-y divide-slate-800 text-xs">
+          <thead class="bg-navy-800/50 text-slate-400 uppercase">
+            <tr>
+              <th class="px-4 py-2 text-left">Rule</th>
+              <th class="px-4 py-2 text-left">Category</th>
+              <th class="px-4 py-2 text-left">Occurrences</th>
+              <th class="px-4 py-2 text-right">Applied Penalty</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-800/60">
+            {% for d in deductions %}
+              <tr>
+                <td class="px-4 py-2 font-mono text-cyan-300"><a href="/academy/rules/{{ d.rule_id }}" class="hover:underline">{{ d.rule_id }}</a></td>
+                <td class="px-4 py-2 text-slate-400">{{ d.category }}</td>
+                <td class="px-4 py-2 text-slate-300">{{ d.occurrences }}</td>
+                <td class="px-4 py-2 text-right font-bold text-rose-300">-{{ d.applied_penalty }}{% if d.capped %} <span class="text-[10px] text-slate-500 font-normal">(capped from -{{ d.raw_penalty }})</span>{% endif %}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  {% endif %}
 
   <section class="space-y-4">
     <h2 class="text-xl font-bold text-white">Findings</h2>

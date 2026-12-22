@@ -152,4 +152,55 @@ document.addEventListener("DOMContentLoaded", () => {
         document.querySelectorAll(".mermaid-loading").forEach((el) => el.remove());
       });
   }
+
+  // "Explain like I'm a beginner" toggle (persisted in localStorage, re-applied after HTMX swaps)
+  function applyBeginnerMode(enabled) {
+    document.querySelectorAll(".js-beginner-box").forEach((el) => {
+      el.classList.toggle("hidden", !enabled);
+    });
+    document.querySelectorAll(".js-beginner-toggle").forEach((cb) => {
+      cb.checked = enabled;
+    });
+  }
+  const savedBeginner = localStorage.getItem("pipeguard_beginner") === "1";
+  applyBeginnerMode(savedBeginner);
+  document.body.addEventListener("change", (ev) => {
+    if (ev.target && ev.target.classList && ev.target.classList.contains("js-beginner-toggle")) {
+      const enabled = Boolean(ev.target.checked);
+      localStorage.setItem("pipeguard_beginner", enabled ? "1" : "0");
+      applyBeginnerMode(enabled);
+    }
+  });
+  document.body.addEventListener("htmx:afterSwap", () => {
+    applyBeginnerMode(localStorage.getItem("pipeguard_beginner") === "1");
+  });
+
+  // Security Academy client-side multiple-choice quiz checker
+  document.querySelectorAll(".js-quiz-question").forEach((card) => {
+    const correctIdx = Number(card.dataset.correct);
+    const explanation = card.dataset.explanation || "";
+    const feedback = card.querySelector(".js-quiz-feedback");
+    card.querySelectorAll(".js-quiz-opt").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const chosen = Number(btn.dataset.optionIndex);
+        const isCorrect = chosen === correctIdx;
+        card.querySelectorAll(".js-quiz-opt").forEach((b) => {
+          b.classList.remove("border-emerald-500", "bg-emerald-500/15", "border-rose-500", "bg-rose-500/15");
+        });
+        if (isCorrect) {
+          btn.classList.add("border-emerald-500", "bg-emerald-500/15");
+          if (feedback) {
+            feedback.textContent = "Correct! " + explanation;
+            feedback.className = "js-quiz-feedback text-xs rounded-lg p-2.5 bg-emerald-500/10 border border-emerald-500/30 text-emerald-200";
+          }
+        } else {
+          btn.classList.add("border-rose-500", "bg-rose-500/15");
+          if (feedback) {
+            feedback.textContent = "Not quite — try again. " + explanation;
+            feedback.className = "js-quiz-feedback text-xs rounded-lg p-2.5 bg-rose-500/10 border border-rose-500/30 text-rose-200";
+          }
+        }
+      });
+    });
+  });
 });

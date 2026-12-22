@@ -8,6 +8,8 @@ from pathlib import PurePosixPath
 import httpx
 
 from app.config import get_settings
+from app.rules.catalog import get_rule_meta
+from app.scanners.common import is_test_or_docs_path, make_fingerprint
 from app.schemas.scan import FindingItem, Severity
 
 OSV_QUERYBATCH_URL = "https://api.osv.dev/v1/querybatch"
@@ -336,15 +338,40 @@ def scan_dependencies_with_osv(
                 else f"Upgrade {name} to a patched release listed in advisory {vuln_id}."
             )
 
+            dep_meta = get_rule_meta(vuln_id)
             for dep in deps_by_key[key]:
+                preview = f"{name}=={ver}" if eco == "PyPI" else f"{name}@{ver}"
+                in_td = is_test_or_docs_path(dep.file_path)
+                dep_sev: Severity = "low" if in_td else severity
+                note = (
+                    "Located in tests/docs/examples — downgraded to low severity."
+                    if in_td
+                    else None
+                )
+                can_autofix = bool(
+                    fixed_ver
+                    and eco == "PyPI"
+                    and dep.file_path.lower().endswith(".txt")
+                    and not in_td
+                )
                 findings.append(
                     FindingItem(
                         scanner_type="dependency",
                         rule_id=vuln_id,
-                        severity=severity,
+                        severity=dep_sev,
+                        category="dependency",
+                        cwe=dep_meta.cwe,
+                        owasp=dep_meta.owasp,
                         file_path=dep.file_path,
                         line_number=dep.line_number,
-                        masked_preview=f"{name}=={ver}" if eco == "PyPI" else f"{name}@{ver}",
+                        masked_preview=preview,
+                        code_snippet=preview,
+                        autofix_available=can_autofix,
+                        in_test_or_docs=in_td,
+                        note=note,
+                        fingerprint=make_fingerprint(
+                            vuln_id, dep.file_path, dep.line_number, preview
+                        ),
                         description=f"[{eco}] {name} {ver}: {summary}",
                         fix_suggestion=fix_hint,
                     )

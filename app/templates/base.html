@@ -43,9 +43,10 @@
 
         <nav class="hidden md:flex items-center gap-6 text-sm font-medium">
           <a href="/demo" class="text-slate-300 hover:text-cyan-300 transition">Public Demo</a>
+          <a href="/academy" class="text-slate-300 hover:text-emerald-300 transition">Academy</a>
           <a href="/how-it-works" class="text-slate-300 hover:text-cyan-300 transition">How It Works</a>
           {% if user %}
-            <a href="/dashboard" class="text-slate-300 hover:text-emerald-300 transition">Dashboard</a>
+            <a href="/dashboard" class="text-slate-300 hover:text-emerald-300 transition">My Projects</a>
             <div class="flex items-center gap-3 pl-3 border-l border-slate-800">
               {% if user.avatar_url %}
                 <img src="{{ user.avatar_url }}" alt="{{ user.username }}" class="w-7 h-7 rounded-full border border-slate-700" />
@@ -75,9 +76,10 @@
 
     <div id="mobile-menu" class="hidden md:hidden border-t border-slate-800 bg-navy-900 px-4 py-3 space-y-2 text-sm">
       <a href="/demo" class="block py-2 text-slate-300 hover:text-cyan-300">Public Demo</a>
+      <a href="/academy" class="block py-2 text-slate-300 hover:text-emerald-300">Academy</a>
       <a href="/how-it-works" class="block py-2 text-slate-300 hover:text-cyan-300">How It Works</a>
       {% if user %}
-        <a href="/dashboard" class="block py-2 text-emerald-300 font-medium">Dashboard (@{{ user.username }})</a>
+        <a href="/dashboard" class="block py-2 text-emerald-300 font-medium">My Projects (@{{ user.username }})</a>
         <form method="post" action="/auth/logout">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
           <button type="submit" class="w-full text-left py-2 text-rose-300">Logout</button>
@@ -101,6 +103,7 @@
       </div>
       <div class="flex flex-wrap items-center justify-center gap-4">
         <a href="/demo" class="hover:text-cyan-300 transition">Public Scanner</a>
+        <a href="/academy" class="hover:text-emerald-300 transition">Academy</a>
         <a href="/how-it-works" class="hover:text-cyan-300 transition">Security Architecture</a>
         <a href="/health" class="hover:text-emerald-300 transition">System Health</a>
         <a

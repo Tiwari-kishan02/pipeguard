@@ -1,5 +1,6 @@
-"""Scan orchestration and persistence service."""
+"""Scan orchestration, before/after diffing, and persistence service."""
 
+import json
 from datetime import UTC, datetime
 
 import httpx
@@ -9,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.models.finding import Finding
 from app.models.repository import Repository
 from app.models.scan import Scan
-from app.scanners.runner import run_repository_scan
+from app.scanners.runner import ScanExecutionResult, run_repository_scan
 from app.scanners.zip_fetcher import ScanError
 from app.schemas.scan import parse_github_repo_input
 from app.services.crypto import decrypt_token
@@ -19,6 +20,73 @@ def _utcnow() -> datetime:
     return datetime.now(UTC)
 
 
+def _persist_result(
+    db: Session,
+    scan: Scan,
+    result: ScanExecutionResult,
+    previous_scan: Scan | None = None,
+    repo: Repository | None = None,
+) -> Scan:
+    """Persist scan findings, metadata, transparent breakdown, and before/after deltas."""
+    scan.findings.clear()
+    new_fps: set[str] = set()
+    for item in result.findings:
+        if item.fingerprint:
+            new_fps.add(item.fingerprint)
+        scan.findings.append(
+            Finding(
+                scanner_type=item.scanner_type,
+                rule_id=item.rule_id,
+                severity=item.severity,
+                category=item.category,
+                cwe=item.cwe,
+                owasp=item.owasp,
+                file_path=item.file_path,
+                line_number=item.line_number,
+                masked_preview=item.masked_preview,
+                code_snippet=item.code_snippet,
+                autofix_available=item.autofix_available,
+                in_test_or_docs=item.in_test_or_docs,
+                note=item.note,
+                fingerprint=item.fingerprint,
+                description=item.description,
+                fix_suggestion=item.fix_suggestion,
+            )
+        )
+
+    fixed_count = 0
+    new_count = 0
+    if previous_scan is not None:
+        prev_fps = {f.fingerprint for f in previous_scan.findings if f.fingerprint}
+        fixed_count = len(prev_fps - new_fps)
+        new_count = len(new_fps - prev_fps)
+
+    scan.files_scanned = result.files_scanned
+    scan.score = result.breakdown.score
+    scan.grade = result.breakdown.grade
+    scan.critical_count = result.breakdown.critical_count
+    scan.high_count = result.breakdown.high_count
+    scan.medium_count = result.breakdown.medium_count
+    scan.low_count = result.breakdown.low_count
+    scan.info_count = result.breakdown.info_count
+    scan.detected_stack = json.dumps(result.detected_stack)
+    scan.scanner_versions = json.dumps(result.scanner_versions)
+    scan.score_breakdown_json = json.dumps([d.model_dump() for d in result.breakdown.deductions])
+    scan.fixed_count = fixed_count
+    scan.new_count = new_count
+    scan.status = "completed"
+    scan.completed_at = _utcnow()
+
+    if repo is not None:
+        repo.detected_stack = json.dumps(result.detected_stack)
+        if fixed_count > 0:
+            repo.issues_fixed_total = (repo.issues_fixed_total or 0) + fixed_count
+
+    db.commit()
+    db.refresh(scan)
+    return scan
+
+
 def execute_repo_scan(
     db: Session,
     repo: Repository,
@@ -26,7 +94,18 @@ def execute_repo_scan(
     github_client: httpx.Client | None = None,
     osv_client: httpx.Client | None = None,
 ) -> Scan:
-    """Run a repository scan synchronously and persist findings, score, and status."""
+    """Run a repository scan synchronously and persist findings, score, and deltas."""
+    previous_scan = db.scalar(
+        select(Scan)
+        .where(
+            Scan.repository_id == repo.id,
+            Scan.status == "completed",
+            Scan.id != scan.id,
+        )
+        .order_by(Scan.created_at.desc())
+        .limit(1)
+    )
+
     scan.status = "running"
     scan.error_message = None
     db.commit()
@@ -61,34 +140,7 @@ def execute_repo_scan(
         db.refresh(scan)
         return scan
 
-    # Replace findings if retrying a scan row
-    scan.findings.clear()
-    for item in result.findings:
-        scan.findings.append(
-            Finding(
-                scanner_type=item.scanner_type,
-                rule_id=item.rule_id,
-                severity=item.severity,
-                file_path=item.file_path,
-                line_number=item.line_number,
-                masked_preview=item.masked_preview,
-                description=item.description,
-                fix_suggestion=item.fix_suggestion,
-            )
-        )
-
-    scan.files_scanned = result.files_scanned
-    scan.score = result.breakdown.score
-    scan.grade = result.breakdown.grade
-    scan.critical_count = result.breakdown.critical_count
-    scan.high_count = result.breakdown.high_count
-    scan.medium_count = result.breakdown.medium_count
-    scan.low_count = result.breakdown.low_count
-    scan.status = "completed"
-    scan.completed_at = _utcnow()
-    db.commit()
-    db.refresh(scan)
-    return scan
+    return _persist_result(db, scan, result, previous_scan=previous_scan, repo=repo)
 
 
 def execute_demo_scan(
@@ -132,32 +184,7 @@ def execute_demo_scan(
         db.refresh(scan)
         return scan
 
-    for item in result.findings:
-        scan.findings.append(
-            Finding(
-                scanner_type=item.scanner_type,
-                rule_id=item.rule_id,
-                severity=item.severity,
-                file_path=item.file_path,
-                line_number=item.line_number,
-                masked_preview=item.masked_preview,
-                description=item.description,
-                fix_suggestion=item.fix_suggestion,
-            )
-        )
-
-    scan.files_scanned = result.files_scanned
-    scan.score = result.breakdown.score
-    scan.grade = result.breakdown.grade
-    scan.critical_count = result.breakdown.critical_count
-    scan.high_count = result.breakdown.high_count
-    scan.medium_count = result.breakdown.medium_count
-    scan.low_count = result.breakdown.low_count
-    scan.status = "completed"
-    scan.completed_at = _utcnow()
-    db.commit()
-    db.refresh(scan)
-    return scan
+    return _persist_result(db, scan, result)
 
 
 def process_queued_scans(

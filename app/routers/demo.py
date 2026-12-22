@@ -12,6 +12,7 @@ from app.models.user import User
 from app.schemas.scan import GitHubRepoValidator
 from app.services.auth import get_current_user_optional
 from app.services.crypto import get_or_create_csrf_token, require_csrf
+from app.services.findings_view import build_findings_view
 from app.services.rate_limiter import (
     check_and_increment_rate_limit,
     get_client_ip,
@@ -42,6 +43,7 @@ def demo_page(
             scan = candidate
 
     settings = get_settings()
+    view = build_findings_view(scan)
     return templates.TemplateResponse(
         request,
         "demo.html",
@@ -51,9 +53,9 @@ def demo_page(
             "remaining": remaining,
             "rate_limit_max": settings.DEMO_RATE_LIMIT_COUNT,
             "scan": scan,
-            "findings": list(scan.findings) if scan else [],
             "error_message": None,
             "repo_url": scan.demo_repo_name if scan else "",
+            **view,
         },
     )
 
@@ -113,6 +115,7 @@ def run_demo_scan(
         )
 
     scan = execute_demo_scan(db=db, repo_url=validated.repo_url)
+    view = build_findings_view(scan)
     return templates.TemplateResponse(
         request,
         "demo.html",
@@ -122,8 +125,8 @@ def run_demo_scan(
             "remaining": remaining,
             "rate_limit_max": settings.DEMO_RATE_LIMIT_COUNT,
             "scan": scan,
-            "findings": list(scan.findings),
             "error_message": scan.error_message if scan.status == "failed" else None,
             "repo_url": validated.repo_url,
+            **view,
         },
     )

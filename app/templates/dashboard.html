@@ -39,14 +39,40 @@
     </div>
   {% endif %}
 
+  {% if connected_repos %}
+    <section class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <div class="rounded-xl bg-navy-900 border border-slate-800 p-4">
+        <div class="text-[11px] uppercase tracking-wider text-slate-400">Avg Health Score</div>
+        <div class="text-2xl font-black text-emerald-400 mt-1">{{ avg_score if avg_score is not none else "—" }}</div>
+      </div>
+      <div class="rounded-xl bg-navy-900 border border-slate-800 p-4">
+        <div class="text-[11px] uppercase tracking-wider text-rose-300">Open Critical</div>
+        <div class="text-2xl font-black text-white mt-1">{{ total_open_sev.critical }}</div>
+      </div>
+      <div class="rounded-xl bg-navy-900 border border-slate-800 p-4">
+        <div class="text-[11px] uppercase tracking-wider text-orange-300">Open High</div>
+        <div class="text-2xl font-black text-white mt-1">{{ total_open_sev.high }}</div>
+      </div>
+      <div class="rounded-xl bg-navy-900 border border-slate-800 p-4">
+        <div class="text-[11px] uppercase tracking-wider text-amber-300">Open Medium</div>
+        <div class="text-2xl font-black text-white mt-1">{{ total_open_sev.medium }}</div>
+      </div>
+      <div class="rounded-xl bg-navy-900 border border-slate-800 p-4">
+        <div class="text-[11px] uppercase tracking-wider text-sky-300">Open Low</div>
+        <div class="text-2xl font-black text-white mt-1">{{ total_open_sev.low }}</div>
+      </div>
+    </section>
+  {% endif %}
+
   <section>
-    <h2 class="text-lg font-semibold text-white mb-4">Connected Repositories ({{ connected_repos|length }})</h2>
+    <h2 class="text-lg font-semibold text-white mb-4">My Projects ({{ connected_repos|length }})</h2>
     {% if connected_repos %}
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {% for repo in connected_repos %}
           {% set last = latest_scores.get(repo.id) %}
           {% set q_count = queued_counts.get(repo.id, 0) %}
-          <a href="/repos/{{ repo.id }}" class="block rounded-xl bg-navy-900 border border-slate-800 hover:border-cyan-500/50 p-5 transition">
+          {% set stack = repo_stacks.get(repo.id, []) %}
+          <a href="/repos/{{ repo.id }}" class="block rounded-xl bg-navy-900 border border-slate-800 hover:border-cyan-500/50 p-5 transition space-y-3">
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
                 <h3 class="font-semibold text-white truncate">{{ repo.full_name }}</h3>
@@ -57,15 +83,22 @@
                   {{ last.grade }} &middot; {{ last.score }}
                 </span>
               {% else %}
-                <span class="shrink-0 px-2.5 py-1 rounded-lg text-xs bg-slate-800 text-slate-400">Not scanned</span>
+                <span class="shrink-0 px-2.5 py-1 rounded-lg text-xs bg-slate-800 text-slate-400">Not analysed</span>
               {% endif %}
             </div>
-            <div class="mt-4 flex items-center justify-between text-xs">
-              <span class="text-cyan-300 font-medium">Open scanner &rarr;</span>
+            {% if stack %}
+              <div class="flex flex-wrap gap-1">
+                {% for tech in stack[:4] %}
+                  <span class="px-2 py-0.5 rounded bg-navy-950 border border-slate-800 text-[10px] text-cyan-300 font-medium">{{ tech }}</span>
+                {% endfor %}
+              </div>
+            {% endif %}
+            <div class="flex items-center justify-between text-xs pt-1 border-t border-slate-800/60">
+              <span class="text-slate-500">{% if last %}Last: {{ last.created_at.strftime("%b %d %H:%M") }}{% else %}Click to analyse{% endif %}</span>
               {% if q_count > 0 %}
-                <span class="px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 font-medium">
-                  {{ q_count }} queued
-                </span>
+                <span class="px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 font-medium">{{ q_count }} queued</span>
+              {% else %}
+                <span class="text-cyan-300 font-medium">Open &rarr;</span>
               {% endif %}
             </div>
           </a>

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Learning Path — PipeGuard Academy{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+  <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+    <div>
+      <a href="/academy" class="text-xs text-cyan-300 hover:underline">&larr; Back to Academy</a>
+      <h1 class="text-3xl font-extrabold text-white mt-2">Full-Stack Python + Security Roadmap</h1>
+      <p class="text-sm text-slate-400 mt-2">Six structured stages taking you from clean Python foundations to hardened Docker, CI/CD, and cloud deployments.</p>
+    </div>
+    {% if user %}
+      <div class="text-xs px-3.5 py-2 rounded-xl bg-navy-900 border border-slate-800 text-emerald-300">
+        {{ read_ids|length }} / {{ total_rules }} lessons read &middot; {{ issues_fixed }} issues fixed
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="space-y-4">
+    {% for stage in stages %}
+      <div class="rounded-2xl bg-navy-900 border border-slate-800 p-6 space-y-4">
+        <div class="flex items-start gap-4">
+          <span class="shrink-0 w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500/20 to-cyan-500/20 border border-cyan-500/30 text-cyan-300 font-black flex items-center justify-center">{{ stage.stage }}</span>
+          <div>
+            <h2 class="text-lg font-bold text-white">{{ stage.title }}</h2>
+            <p class="text-xs text-slate-400 mt-1">{{ stage.summary }}</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pl-0 sm:pl-14">
+          {% for r in stage.rule_objs %}
+            <a href="/academy/rules/{{ r.rule_id }}" class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-navy-950/70 border border-slate-800 hover:border-cyan-500/40 text-xs transition">
+              <span class="text-slate-200 font-medium truncate">{{ r.title }}</span>
+              {% if r.rule_id in read_ids %}
+                <span class="shrink-0 text-emerald-300 font-bold">✓</span>
+              {% else %}
+                <span class="shrink-0 text-cyan-300">&rarr;</span>
+              {% endif %}
+            </a>
+          {% endfor %}
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

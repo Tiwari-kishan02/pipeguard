@@ -7,8 +7,17 @@ from urllib.parse import urlparse
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-Severity = Literal["critical", "high", "medium", "low"]
-ScannerType = Literal["secret", "dependency", "dockerfile"]
+Severity = Literal["critical", "high", "medium", "low", "info"]
+ScannerType = Literal[
+    "secret",
+    "dependency",
+    "dockerfile",
+    "python_security",
+    "python_quality",
+    "config",
+    "frontend",
+]
+Category = Literal["security", "dependency", "config", "bug/quality"]
 
 _OWNER_REPO_RE = re.compile(
     r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?/[A-Za-z0-9._-]{1,100}$"
@@ -72,15 +81,35 @@ class FindingItem(BaseModel):
     scanner_type: ScannerType
     rule_id: str
     severity: Severity
+    category: Category = "security"
+    cwe: str | None = None
+    owasp: str | None = None
     file_path: str
     line_number: int | None = None
     masked_preview: str | None = None
+    code_snippet: str | None = None
+    autofix_available: bool = False
+    in_test_or_docs: bool = False
+    note: str | None = None
+    fingerprint: str | None = None
     description: str
     fix_suggestion: str
 
 
+class ScoreDeduction(BaseModel):
+    """Transparent per-rule score deduction entry."""
+
+    rule_id: str
+    category: str
+    severity: str
+    occurrences: int
+    raw_penalty: int
+    applied_penalty: int
+    capped: bool = False
+
+
 class ScoreBreakdown(BaseModel):
-    """Computed security score and grade."""
+    """Computed security score, grade, severity counts, and deduction trace."""
 
     score: int = Field(..., ge=0, le=100)
     grade: Literal["A", "B", "C", "D", "F"]
@@ -88,6 +117,8 @@ class ScoreBreakdown(BaseModel):
     high_count: int = 0
     medium_count: int = 0
     low_count: int = 0
+    info_count: int = 0
+    deductions: list[ScoreDeduction] = Field(default_factory=list)
 
 
 class ScanSummary(BaseModel):

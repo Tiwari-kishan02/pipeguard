@@ -64,6 +64,13 @@
           <span class="px-3 py-1 rounded-lg text-sm font-bold {{ grade_badge_classes(scan.grade) }}">Grade {{ scan.grade }}</span>
         </div>
         <p class="text-xs text-slate-400 mt-1">{{ scan.files_scanned }} files scanned</p>
+        {% if detected_stack %}
+          <div class="mt-2 flex flex-wrap gap-1.5">
+            {% for tech in detected_stack %}
+              <span class="px-2 py-0.5 rounded-full bg-navy-800 border border-slate-700 text-cyan-300 text-[11px] font-medium">{{ tech }}</span>
+            {% endfor %}
+          </div>
+        {% endif %}
       </div>
       <div class="flex flex-wrap items-center gap-3 text-xs">
         <a href="/scans/{{ scan.id }}/export.json" class="px-3.5 py-2 rounded-lg bg-navy-800 hover:bg-navy-700 border border-slate-700 text-slate-200 font-medium transition">Export JSON</a>
@@ -71,7 +78,23 @@
       </div>
     </div>
 
-    {% set active_severity = "all" %}
+    {% if deductions %}
+      <details class="rounded-2xl bg-navy-900 border border-slate-800 overflow-hidden">
+        <summary class="px-5 py-3.5 cursor-pointer text-xs font-bold text-white hover:bg-navy-800/40 flex items-center justify-between">
+          <span>Score Breakdown &mdash; How {{ scan.score }}/100 Was Calculated</span>
+          <span class="text-cyan-300 font-normal">Starts at 100 &middot; capped per rule</span>
+        </summary>
+        <div class="border-t border-slate-800 divide-y divide-slate-800/70 text-xs">
+          {% for d in deductions %}
+            <div class="px-5 py-2 flex items-center justify-between gap-2">
+              <a href="/academy/rules/{{ d.rule_id }}" class="font-mono text-cyan-300 hover:underline">{{ d.rule_id }} ({{ d.occurrences }}x)</a>
+              <span class="font-bold text-rose-300">-{{ d.applied_penalty }}{% if d.capped %} <span class="text-[10px] text-slate-500 font-normal">(capped)</span>{% endif %}</span>
+            </div>
+          {% endfor %}
+        </div>
+      </details>
+    {% endif %}
+
     {% include "partials/findings_table.html" %}
   {% elif not error_message %}
     <div class="rounded-2xl border border-dashed border-slate-800 bg-navy-900/40 p-10 text-center space-y-2">

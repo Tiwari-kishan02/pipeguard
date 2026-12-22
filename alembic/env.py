@@ -5,7 +5,7 @@ from logging.config import fileConfig
 from alembic import context
 from app.config import get_settings
 from app.database import Base, create_db_engine
-from app.models import Finding, RateLimit, Repository, Scan, User  # noqa: F401
+from app.models import Finding, LessonProgress, RateLimit, Repository, Scan, User  # noqa: F401
 
 config = context.config
 

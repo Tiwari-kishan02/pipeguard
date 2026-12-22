@@ -1,0 +1,17 @@
+<div id="lesson-complete-wrap">
+  {% if completed %}
+    <span class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-bold">
+      Lesson Completed ✓
+    </span>
+  {% else %}
+    <button
+      type="button"
+      hx-post="/academy/rules/{{ rule.rule_id }}/complete"
+      hx-target="#lesson-complete-wrap"
+      hx-swap="outerHTML"
+      class="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-navy-950 text-xs font-bold transition"
+    >
+      Mark Lesson Complete
+    </button>
+  {% endif %}
+</div>

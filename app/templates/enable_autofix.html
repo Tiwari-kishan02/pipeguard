@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Enable Auto-Fix Pull Requests — PipeGuard{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto px-4 sm:px-6 py-14 space-y-6">
+  <div class="rounded-2xl bg-navy-900 border border-slate-800 p-6 sm:p-8 space-y-5">
+    <span class="inline-block px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-xs font-semibold">Least-Privilege Permission Upgrade</span>
+    <h1 class="text-2xl font-bold text-white">Enable Auto-Fix Pull Requests</h1>
+    <p class="text-sm text-slate-300 leading-relaxed">
+      PipeGuard starts with <strong>read-only</strong> access (<code class="text-cyan-300">read:user</code>) so scanning never requires write permission.
+      To open Pull Requests on your behalf, GitHub requires an explicit write scope:
+    </p>
+    <ul class="text-sm text-slate-300 space-y-2 list-disc list-inside">
+      <li><strong>Never pushes to your default branch.</strong></li>
+      <li>Always creates a new branch named <code class="text-cyan-300">pipeguard/fixes-&lt;timestamp&gt;</code>.</li>
+      <li>Only runs after you preview the full unified diff and click <strong>Create Pull Request</strong>.</li>
+      <li>Tokens remain Fernet-encrypted at rest in PostgreSQL.</li>
+    </ul>
+
+    <form method="post" action="/auth/enable-autofix" class="space-y-4 pt-2">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+      <input type="hidden" name="next_url" value="{{ next_url }}" />
+
+      <label class="flex items-start gap-3 p-4 rounded-xl bg-navy-950 border border-slate-800 cursor-pointer hover:border-cyan-500/40">
+        <input type="radio" name="scope_type" value="public_repo" checked class="mt-1" />
+        <div>
+          <div class="font-semibold text-white text-sm">Public repositories only (<code class="text-emerald-300">public_repo</code>)</div>
+          <div class="text-xs text-slate-400 mt-0.5">Recommended — grants PR creation only on public GitHub repositories.</div>
+        </div>
+      </label>
+
+      <label class="flex items-start gap-3 p-4 rounded-xl bg-navy-950 border border-slate-800 cursor-pointer hover:border-cyan-500/40">
+        <input type="radio" name="scope_type" value="repo" class="mt-1" />
+        <div>
+          <div class="font-semibold text-white text-sm">Public &amp; private repositories (<code class="text-amber-300">repo</code>)</div>
+          <div class="text-xs text-slate-400 mt-0.5">Allows scanning and opening auto-fix PRs on private repositories you own or collaborate on.</div>
+        </div>
+      </label>
+
+      <div class="flex flex-wrap items-center justify-end gap-3 pt-2">
+        <a href="{{ next_url }}" class="px-4 py-2 rounded-lg bg-navy-800 border border-slate-700 text-xs text-slate-300">Cancel</a>
+        <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-navy-950 font-bold text-sm transition">
+          Continue to GitHub &rarr;
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

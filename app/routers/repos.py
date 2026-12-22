@@ -16,6 +16,7 @@ from app.models.user import User
 from app.schemas.scan import parse_github_repo_input
 from app.services.auth import require_current_user
 from app.services.crypto import decrypt_token, get_or_create_csrf_token, require_csrf
+from app.services.findings_view import build_findings_view, parse_json_list
 from app.services.github import fetch_repo_metadata, fetch_user_repositories
 from app.services.scan_service import execute_repo_scan, process_queued_scans
 from app.templating import templates
@@ -79,7 +80,11 @@ async def dashboard(
 
     latest_scores: dict[int, Scan] = {}
     queued_counts: dict[int, int] = {}
+    repo_stacks: dict[int, list[str]] = {}
+    total_open_sev = {"critical": 0, "high": 0, "medium": 0, "low": 0}
+    scored_values: list[int] = []
     for repo in connected_repos:
+        repo_stacks[repo.id] = parse_json_list(repo.detected_stack)
         latest = db.scalar(
             select(Scan)
             .where(Scan.repository_id == repo.id, Scan.status == "completed")
@@ -88,6 +93,12 @@ async def dashboard(
         )
         if latest is not None:
             latest_scores[repo.id] = latest
+            if latest.score is not None:
+                scored_values.append(latest.score)
+            total_open_sev["critical"] += latest.critical_count
+            total_open_sev["high"] += latest.high_count
+            total_open_sev["medium"] += latest.medium_count
+            total_open_sev["low"] += latest.low_count
         q_count = db.scalar(
             select(func.count(Scan.id)).where(
                 Scan.repository_id == repo.id,
@@ -97,6 +108,7 @@ async def dashboard(
         if q_count:
             queued_counts[repo.id] = int(q_count)
 
+    avg_score = round(sum(scored_values) / len(scored_values)) if scored_values else None
     connect_error = _CONNECT_ERROR_MESSAGES.get(error or "") if error else None
 
     return templates.TemplateResponse(
@@ -112,6 +124,9 @@ async def dashboard(
             "connect_error": connect_error,
             "latest_scores": latest_scores,
             "queued_counts": queued_counts,
+            "repo_stacks": repo_stacks,
+            "avg_score": avg_score,
+            "total_open_sev": total_open_sev,
         },
     )
 
@@ -201,10 +216,12 @@ def repo_detail(
     repo_id: int,
     request: Request,
     severity: str = "all",
+    category: str = "all",
+    file: str = "",
     user: User = Depends(require_current_user),
     db: Session = Depends(get_db),
 ):
-    """Render repository security posture, findings table, scan history, and trend chart."""
+    """Render repository security posture, stack, grouped findings, breakdown, and trend chart."""
     repo = _get_owned_repo(repo_id, user, db)
     csrf_token = get_or_create_csrf_token(request)
     settings = get_settings()
@@ -220,9 +237,8 @@ def repo_detail(
     queued_count = sum(1 for s in scans if s.status == "queued")
 
     display_scan = latest_completed or latest_scan
-    findings = list(display_scan.findings) if display_scan else []
-    if severity in {"critical", "high", "medium", "low"}:
-        findings = [f for f in findings if f.severity == severity]
+    view = build_findings_view(display_scan, severity=severity, category=category, file_query=file)
+    repo_stack = view["detected_stack"] or parse_json_list(repo.detected_stack)
 
     completed_chronological = [s for s in reversed(scans) if s.status == "completed"]
     chart_labels = [s.created_at.strftime("%b %d %H:%M") for s in completed_chronological]
@@ -238,12 +254,12 @@ def repo_detail(
             "scans": scans,
             "latest_scan": latest_scan,
             "display_scan": display_scan,
-            "findings": findings,
-            "active_severity": severity,
+            "repo_stack": repo_stack,
             "queued_count": queued_count,
             "chart_labels": chart_labels,
             "chart_scores": chart_scores,
             "webhook_url": f"{settings.BASE_URL}/webhooks/github",
+            **view,
         },
     )
 

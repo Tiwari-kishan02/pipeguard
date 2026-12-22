@@ -3,6 +3,8 @@
 import re
 from pathlib import PurePosixPath
 
+from app.rules.catalog import get_rule_meta
+from app.scanners.common import make_fingerprint
 from app.schemas.scan import FindingItem
 
 _FROM_RE = re.compile(r"^\s*FROM\s+(?:--platform=\S+\s+)?(\S+)(?:\s+AS\s+(\S+))?", re.IGNORECASE)
@@ -265,4 +267,21 @@ def scan_dockerfile(file_path: str, content: str) -> list[FindingItem]:
             )
         )
 
-    return findings
+    # Enrich Dockerfile findings with catalog metadata (category, CWE, OWASP, autofix)
+    enriched: list[FindingItem] = []
+    for item in findings:
+        meta = get_rule_meta(item.rule_id)
+        enriched.append(
+            item.model_copy(
+                update={
+                    "category": "config",
+                    "cwe": meta.cwe,
+                    "owasp": meta.owasp,
+                    "autofix_available": meta.autofix_available,
+                    "fingerprint": make_fingerprint(
+                        item.rule_id, item.file_path, item.line_number, item.masked_preview
+                    ),
+                }
+            )
+        )
+    return enriched

@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Auto-Fix Diff Preview — {{ repo.full_name }}{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div>
+      <a href="/repos/{{ repo.id }}" class="text-xs text-cyan-300 hover:underline">&larr; Back to {{ repo.full_name }}</a>
+      <h1 class="text-2xl sm:text-3xl font-bold text-white mt-1">Review Safe Auto-Fix Diffs</h1>
+      <p class="text-xs text-slate-400 mt-1">
+        PipeGuard NEVER pushes to your default branch. Selected changes open a Pull Request from a new branch <code class="text-cyan-300">pipeguard/fixes-&lt;timestamp&gt;</code>.
+      </p>
+    </div>
+    {% if not user.has_write_scope %}
+      <a href="/auth/enable-autofix?next_url=/repos/{{ repo.id }}/autofix" class="shrink-0 px-4 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-navy-950 font-bold text-xs transition">
+        Enable Auto-Fix PRs
+      </a>
+    {% endif %}
+  </div>
+
+  {% if pr_url %}
+    <div class="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div>
+        <h2 class="text-emerald-300 font-bold">Pull Request Created!</h2>
+        <p class="text-xs text-slate-300 mt-1">Review the diff and run your tests on GitHub before merging.</p>
+      </div>
+      <a href="{{ pr_url }}" target="_blank" rel="noopener noreferrer" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-navy-950 font-bold text-xs transition">
+        View Pull Request on GitHub &nearr;
+      </a>
+    </div>
+  {% endif %}
+
+  {% if error_message %}
+    <div class="rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 text-sm text-rose-200">{{ error_message }}</div>
+  {% endif %}
+
+  {% if patches %}
+    <form method="post" action="/repos/{{ repo.id }}/create-pr" class="js-loading-form space-y-5">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+      {% for patch in patches %}
+        <div class="rounded-2xl bg-navy-900 border border-slate-800 overflow-hidden">
+          <label class="flex items-center justify-between gap-3 px-5 py-3.5 bg-navy-800/70 border-b border-slate-800 cursor-pointer">
+            <div class="flex items-center gap-3 min-w-0">
+              <input type="checkbox" name="selected_files" value="{{ patch.file_path }}" checked class="rounded border-slate-600 text-emerald-500 focus:ring-emerald-400" />
+              <div class="min-w-0">
+                <div class="font-mono text-sm text-white truncate">{{ patch.file_path }}</div>
+                <div class="text-xs text-slate-400">{{ patch.summary }}</div>
+              </div>
+            </div>
+            <div class="hidden sm:flex flex-wrap gap-1.5">
+              {% for rid in patch.rule_ids %}
+                <a href="/academy/rules/{{ rid }}" class="px-2 py-0.5 rounded bg-navy-950 border border-slate-700 text-[10px] text-cyan-300 font-mono hover:border-cyan-400">Learn: {{ rid }}</a>
+              {% endfor %}
+            </div>
+          </label>
+          <pre class="p-4 text-xs font-mono overflow-x-auto leading-relaxed bg-navy-950">{% for line in patch.diff_text.splitlines() %}<span class="block {{ 'text-emerald-300 bg-emerald-500/10' if line.startswith('+') and not line.startswith('+++') else ('text-rose-300 bg-rose-500/10' if line.startswith('-') and not line.startswith('---') else ('text-cyan-300' if line.startswith('@@') else 'text-slate-400')) }}">{{ line }}</span>{% endfor %}</pre>
+        </div>
+      {% endfor %}
+
+      <div class="flex flex-wrap items-center justify-end gap-3 pt-2">
+        <a href="/repos/{{ repo.id }}" class="px-4 py-2.5 rounded-xl bg-navy-800 border border-slate-700 text-slate-300 text-xs font-medium">Cancel</a>
+        {% if user.has_write_scope %}
+          <button type="submit" class="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-navy-950 font-bold text-sm transition shadow-lg shadow-emerald-500/20">
+            <span class="js-btn-label" data-loading-text="Creating Pull Request...">Create Pull Request</span>
+          </button>
+        {% else %}
+          <a href="/auth/enable-autofix?next_url=/repos/{{ repo.id }}/autofix" class="px-6 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-navy-950 font-bold text-sm transition">
+            Grant PR Permission to Continue &rarr;
+          </a>
+        {% endif %}
+      </div>
+    </form>
+  {% elif not error_message %}
+    <div class="rounded-2xl border border-dashed border-slate-700 bg-navy-900/50 p-10 text-center space-y-2">
+      <p class="text-slate-200 font-semibold">No automatic patches available for the latest scan.</p>
+      <p class="text-xs text-slate-400">Issues requiring human judgement (SQLi, XSS, auth logic, rotated secrets) show step-by-step fix examples inside each Academy lesson.</p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
