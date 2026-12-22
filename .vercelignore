@@ -17,5 +17,6 @@ __pycache__/
 Dockerfile
 docker-compose.yml
 requirements-dev.txt
+pyproject.toml
 README.md
 DEPLOY_CHECKLIST.md
