@@ -63,7 +63,18 @@
           <span class="text-4xl font-black text-white">{{ scan.score }}<span class="text-base text-slate-400 font-normal">/100</span></span>
           <span class="px-3 py-1 rounded-lg text-sm font-bold {{ grade_badge_classes(scan.grade) }}">Grade {{ scan.grade }}</span>
         </div>
-        <p class="text-xs text-slate-400 mt-1">{{ scan.files_scanned }} files scanned</p>
+        <p class="text-xs text-cyan-300 font-semibold mt-1">
+          Security {{ score_meta.security_score }} / Quality {{ score_meta.quality_score }}
+          {% if score_meta.is_library_repo %}<span class="ml-1 px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px]">Library mode</span>{% endif %}
+        </p>
+        <p class="text-xs text-slate-400 mt-0.5">{{ scan.files_scanned }} files scanned</p>
+        {% if score_meta.top_reasons %}
+          <ul class="mt-2 space-y-0.5 text-[11px] text-slate-400">
+            {% for reason in score_meta.top_reasons[:3] %}
+              <li>&bull; {{ reason }}</li>
+            {% endfor %}
+          </ul>
+        {% endif %}
         {% if detected_stack %}
           <div class="mt-2 flex flex-wrap gap-1.5">
             {% for tech in detected_stack %}

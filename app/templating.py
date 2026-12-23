@@ -4,6 +4,8 @@ from pathlib import Path
 
 from fastapi.templating import Jinja2Templates
 
+from app.rules.catalog import RULES_CATALOG
+
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
@@ -34,3 +36,7 @@ def grade_badge_classes(grade: str | None) -> str:
 
 templates.env.globals["severity_badge_classes"] = severity_badge_classes
 templates.env.globals["grade_badge_classes"] = grade_badge_classes
+templates.env.globals["rule_count"] = len(RULES_CATALOG)
+templates.env.globals["autofix_count"] = sum(
+    1 for r in RULES_CATALOG.values() if r.autofix_available
+)

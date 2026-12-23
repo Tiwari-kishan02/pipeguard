@@ -4,7 +4,18 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="csrf-token" content="{{ csrf_token | default('') }}" />
-  <title>{% block title %}PipeGuard — CI/CD Security Scanner{% endblock %}</title>
+  <title>{% block title %}PipeGuard — Secure Code Mentor for GitHub{% endblock %}</title>
+  <meta name="description" content="{% block meta_description %}Scan your GitHub projects for security holes and bugs, learn why they matter, and fix them with one reviewable Pull Request.{% endblock %}" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="{% block og_title %}PipeGuard — Secure Code Mentor{% endblock %}" />
+  <meta property="og:description" content="Scan your GitHub projects for security holes and bugs, learn why they matter, and fix them with one reviewable Pull Request." />
+  <meta property="og:image" content="https://pipeguard.kishantech.me/static/og-image.png" />
+  <meta property="og:url" content="https://pipeguard.kishantech.me" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="PipeGuard — Secure Code Mentor" />
+  <meta name="twitter:description" content="Scan your GitHub projects for security holes and bugs, learn why they matter, and fix them with one reviewable Pull Request." />
+  <meta name="twitter:image" content="https://pipeguard.kishantech.me/static/og-image.png" />
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -37,7 +48,7 @@
           </span>
           <div>
             <span class="text-lg font-bold tracking-tight text-white group-hover:text-cyan-300 transition">PipeGuard</span>
-            <span class="hidden sm:inline-block ml-2 text-[11px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">DevSecOps</span>
+            <span class="hidden sm:inline-block ml-2 text-[11px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">Secure Code Mentor</span>
           </div>
         </a>
 
@@ -99,7 +110,7 @@
       <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
         <span class="font-semibold text-slate-200">PipeGuard</span>
         <span class="text-slate-600">&middot;</span>
-        <span>Serverless CI/CD Security Scanner. Zero raw secrets stored.</span>
+        <span>Secure Code Mentor &mdash; static analysis only, zero raw secrets stored.</span>
       </div>
       <div class="flex flex-wrap items-center justify-center gap-4">
         <a href="/demo" class="hover:text-cyan-300 transition">Public Scanner</a>

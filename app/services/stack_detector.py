@@ -146,3 +146,45 @@ def detect_stack(files: list[tuple[str, str]]) -> list[str]:
         "GitHub Actions",
     ]
     return [item for item in order if item in detected]
+
+
+_APP_ENTRYPOINT_NAMES = frozenset(
+    {
+        "manage.py",
+        "wsgi.py",
+        "asgi.py",
+        "vercel.json",
+        "procfile",
+        "docker-compose.yml",
+        "docker-compose.yaml",
+    }
+)
+
+
+def is_library_repo(files: list[tuple[str, str]]) -> bool:
+    """Return True for Python library/framework repos (no app entrypoint or Dockerfile)."""
+    from app.scanners.common import is_test_or_docs_path
+
+    has_packaging = False
+    has_package_layout = False
+    has_app_marker = False
+
+    for rel_path, _ in files:
+        norm = rel_path.replace("\\", "/").lower()
+        name = PurePosixPath(norm).name
+        if name in {"pyproject.toml", "setup.py", "setup.cfg"}:
+            has_packaging = True
+        if norm.startswith("src/") or (
+            name == "__init__.py" and "/" in norm and not is_test_or_docs_path(norm)
+        ):
+            has_package_layout = True
+        if not is_test_or_docs_path(norm) and (
+            name == "dockerfile"
+            or name.startswith("dockerfile.")
+            or name.endswith(".dockerfile")
+            or name in _APP_ENTRYPOINT_NAMES
+            or norm in {"app/main.py", "api/index.py", "main.py", "server.py"}
+        ):
+            has_app_marker = True
+
+    return has_packaging and has_package_layout and not has_app_marker

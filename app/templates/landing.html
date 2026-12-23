@@ -1,24 +1,24 @@
 {% extends "base.html" %}
-{% block title %}PipeGuard — CI/CD Security Scanner for GitHub{% endblock %}
+{% block title %}PipeGuard — Secure Code Mentor for GitHub Projects{% endblock %}
 
 {% block content %}
 <section class="cyber-grid relative overflow-hidden border-b border-slate-800/80">
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-28">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-24">
     <div class="max-w-3xl">
       <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-xs font-medium mb-6">
         <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-        Pure-Python Serverless DevSecOps Scanner
+        {{ rule_count }} Static Rules &middot; Security Academy &middot; Reviewable Auto-Fix PRs
       </div>
       <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-white leading-tight">
-        Catch leaked secrets, CVEs, and risky Dockerfiles <span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-cyan-400">before deploy.</span>
+        Scan, learn, and fix security holes <span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-cyan-400">with one reviewable PR.</span>
       </h1>
       <p class="mt-6 text-lg text-slate-300 leading-relaxed">
-        Connect your GitHub repositories, inspect every push with deterministic scoring (0&ndash;100, Grade A&ndash;F), track security posture over time, and export audit-ready reports.
+        Scan your GitHub projects for security holes and bugs, learn why they matter, and fix them with one reviewable Pull Request. Built as a secure coding mentor for full-stack Python developers.
       </p>
       <div class="mt-8 flex flex-wrap items-center gap-4">
         {% if user %}
           <a href="/dashboard" class="px-6 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-navy-950 font-bold text-sm transition shadow-lg shadow-emerald-500/25">
-            Go to Dashboard &rarr;
+            Open My Projects &rarr;
           </a>
         {% else %}
           <a href="/auth/login" class="px-6 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-navy-950 font-bold text-sm transition shadow-lg shadow-emerald-500/25">
@@ -28,57 +28,76 @@
         <a href="/demo" class="px-6 py-3 rounded-xl bg-navy-800 hover:bg-navy-700 border border-slate-700 text-cyan-300 font-semibold text-sm transition">
           Try Public Repo Demo
         </a>
-        <a href="/how-it-works" class="px-5 py-3 text-sm font-medium text-slate-300 hover:text-white transition">
-          How It Works &rarr;
+        <a href="/academy" class="px-5 py-3 text-sm font-medium text-emerald-300 hover:text-white transition">
+          Explore Academy &rarr;
         </a>
       </div>
     </div>
   </div>
 </section>
 
-<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-  <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-12">
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
     <div class="rounded-2xl bg-navy-900 border border-slate-800 p-6 hover:border-emerald-500/40 transition">
-      <div class="w-10 h-10 rounded-lg bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-300 font-bold mb-4">01</div>
-      <h2 class="text-lg font-bold text-white">Secret Detection + Entropy</h2>
+      <div class="w-9 h-9 rounded-lg bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-300 font-bold text-xs mb-4">01</div>
+      <h2 class="text-base font-bold text-white">Python Security &amp; Secret Scanning</h2>
       <p class="mt-2 text-sm text-slate-400 leading-relaxed">
-        Data-driven regex rules for AWS, GitHub, Slack, Stripe, Google keys, private keys, and JWTs plus Shannon entropy checks. Raw secrets are never stored&mdash;only <code class="text-cyan-300">abcd****</code> previews.
+        AST-based static analysis catches SQL injection, <code class="text-cyan-300">eval</code>/<code class="text-cyan-300">pickle</code>, unsafe YAML, <code class="text-cyan-300">shell=True</code>, Flask/Django debug flags, weak hashes, plus masked secret detection with Shannon entropy.
       </p>
     </div>
     <div class="rounded-2xl bg-navy-900 border border-slate-800 p-6 hover:border-cyan-500/40 transition">
-      <div class="w-10 h-10 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-300 font-bold mb-4">02</div>
-      <h2 class="text-lg font-bold text-white">OSV.dev Dependency Audit</h2>
+      <div class="w-9 h-9 rounded-lg bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-300 font-bold text-xs mb-4">02</div>
+      <h2 class="text-base font-bold text-white">Bug &amp; Code Quality Hints</h2>
       <p class="mt-2 text-sm text-slate-400 leading-relaxed">
-        Parses pinned packages from <code class="text-cyan-300">requirements.txt</code>, <code class="text-cyan-300">package.json</code>, and <code class="text-cyan-300">package-lock.json</code> and queries OSV.dev in a single batched call.
+        Separates a dedicated <strong>Quality score</strong> from your <strong>Security score</strong>: mutable defaults, bare <code class="text-cyan-300">except</code>, unused imports, <code class="text-cyan-300">== None</code>, unclosed files, and unreachable code.
       </p>
     </div>
     <div class="rounded-2xl bg-navy-900 border border-slate-800 p-6 hover:border-emerald-500/40 transition">
-      <div class="w-10 h-10 rounded-lg bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-300 font-bold mb-4">03</div>
-      <h2 class="text-lg font-bold text-white">Dockerfile Hardening</h2>
+      <div class="w-9 h-9 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-300 font-bold text-xs mb-4">03</div>
+      <h2 class="text-base font-bold text-white">Docker, CI/CD, Compose &amp; OSV</h2>
       <p class="mt-2 text-sm text-slate-400 leading-relaxed">
-        Audits root <code class="text-cyan-300">USER</code>, <code class="text-cyan-300">:latest</code> tags, <code class="text-cyan-300">ADD</code> vs <code class="text-cyan-300">COPY</code>, <code class="text-cyan-300">curl | sh</code>, hardcoded ENV/ARG secrets, missing <code class="text-cyan-300">HEALTHCHECK</code>, apt hygiene, and <code class="text-cyan-300">EXPOSE 22</code>.
+        Audits Dockerfiles, GitHub Actions workflows, <code class="text-cyan-300">docker-compose</code> DB bindings, <code class="text-cyan-300">.env</code>/<code class="text-cyan-300">.gitignore</code> hygiene, frontend XSS/SRI basics, and live OSV.dev CVE advisories.
+      </p>
+    </div>
+    <div class="rounded-2xl bg-navy-900 border border-slate-800 p-6 hover:border-cyan-500/40 transition">
+      <div class="w-9 h-9 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-300 font-bold text-xs mb-4">04</div>
+      <h2 class="text-base font-bold text-white">Security Academy &amp; Quizzes</h2>
+      <p class="mt-2 text-sm text-slate-400 leading-relaxed">
+        Every finding links to a beginner-friendly lesson with vulnerable vs secure code, OWASP Top 10 &amp; CWE mappings, step-by-step fixes, self-check quizzes, and a full-stack Python checklist.
+      </p>
+    </div>
+    <div class="rounded-2xl bg-navy-900 border border-slate-800 p-6 hover:border-emerald-500/40 transition">
+      <div class="w-9 h-9 rounded-lg bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-300 font-bold text-xs mb-4">05</div>
+      <h2 class="text-base font-bold text-white">My Projects &amp; Before/After Deltas</h2>
+      <p class="mt-2 text-sm text-slate-400 leading-relaxed">
+        Track health scores, detected stack, trend charts, and exact deltas between analyses (&ldquo;12 fixed, 3 new&rdquo;) with prioritized <em>Fix These First</em> lists and JSON/printable reports.
+      </p>
+    </div>
+    <div class="rounded-2xl bg-navy-900 border border-slate-800 p-6 hover:border-cyan-500/40 transition">
+      <div class="w-9 h-9 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-300 font-bold text-xs mb-4">06</div>
+      <h2 class="text-base font-bold text-white">Safe Auto-Fix Pull Requests</h2>
+      <p class="mt-2 text-sm text-slate-400 leading-relaxed">
+        Preview unified diffs for {{ autofix_count }} auto-fixable rule types, opt into write scope only when ready, and open a Pull Request from a new <code class="text-cyan-300">pipeguard/fixes-*</code> branch.
       </p>
     </div>
   </div>
-</section>
 
-<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">
-  <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-    <div class="rounded-xl bg-navy-900/70 border border-slate-800 p-5">
-      <div class="text-2xl font-black text-emerald-400">0&ndash;100</div>
-      <div class="text-xs text-slate-400 mt-1">Deterministic score &amp; A&ndash;F grade</div>
+  <div class="rounded-2xl bg-navy-900/70 border border-slate-800 p-6 sm:p-8 grid grid-cols-1 md:grid-cols-4 gap-6">
+    <div>
+      <div class="text-lg font-black text-emerald-400">Static Only</div>
+      <div class="text-xs text-slate-400 mt-1">Scanned repository code is never imported, installed, or executed.</div>
     </div>
-    <div class="rounded-xl bg-navy-900/70 border border-slate-800 p-5">
-      <div class="text-2xl font-black text-cyan-400">&lt;30s</div>
-      <div class="text-xs text-slate-400 mt-1">Serverless zipball scan budget</div>
+    <div>
+      <div class="text-lg font-black text-cyan-400">PRs Only</div>
+      <div class="text-xs text-slate-400 mt-1">Auto-fixes never push to your default branch &mdash; always a reviewed PR.</div>
     </div>
-    <div class="rounded-xl bg-navy-900/70 border border-slate-800 p-5">
-      <div class="text-2xl font-black text-white">0</div>
-      <div class="text-xs text-slate-400 mt-1">Raw secrets ever stored in DB</div>
+    <div>
+      <div class="text-lg font-black text-white">Zero Raw Secrets</div>
+      <div class="text-xs text-slate-400 mt-1">Only masked previews (<code class="text-cyan-300">abcd****</code>) are stored; tokens are Fernet-encrypted.</div>
     </div>
-    <div class="rounded-xl bg-navy-900/70 border border-slate-800 p-5">
-      <div class="text-2xl font-black text-emerald-300">JSON &amp; PDF</div>
-      <div class="text-xs text-slate-400 mt-1">One-click audit-ready exports</div>
+    <div>
+      <div class="text-lg font-black text-emerald-300">{{ rule_count }} Rules</div>
+      <div class="text-xs text-slate-400 mt-1">Transparent Security &amp; Quality scores with per-rule explanations.</div>
     </div>
   </div>
 </section>

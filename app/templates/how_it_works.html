@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}How It Works — PipeGuard Architecture & Security{% endblock %}
+{% block title %}How It Works — PipeGuard Secure Code Mentor{% endblock %}
 
 {% block head_extra %}
 <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
@@ -8,10 +8,10 @@
 {% block content %}
 <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-12">
   <div class="max-w-3xl">
-    <span class="text-xs uppercase tracking-widest text-cyan-400 font-bold">Architecture &amp; Threat Model</span>
+    <span class="text-xs uppercase tracking-widest text-cyan-400 font-bold">Architecture &amp; Safety Model</span>
     <h1 class="text-3xl sm:text-4xl font-extrabold text-white mt-2">How PipeGuard Works Under the Hood</h1>
     <p class="text-slate-300 mt-3 leading-relaxed">
-      PipeGuard is engineered specifically for serverless Vercel + Neon PostgreSQL execution: zero background workers, strict resource bounds (&lt;30s), zero raw secret persistence, and defense-in-depth at every boundary.
+      PipeGuard is a pure-Python serverless Secure Code Mentor running on Vercel + Neon PostgreSQL. It combines <strong>{{ rule_count }} static rules</strong> across 7 engines, the Security Academy, My Projects trend tracking, and opt-in auto-fix Pull Requests.
     </p>
   </div>
 
@@ -32,43 +32,47 @@ flowchart LR
     Webhook["GitHub Push Webhook"] -->|HMAC-SHA256| FastAPI
     Cron["Vercel Daily Cron"] -->|Bearer CRON_SECRET| FastAPI
     FastAPI -->|OAuth + Zipball API to /tmp| GitHub["GitHub REST API"]
+    FastAPI -->|Explicit PR Branch only| GitHub
     FastAPI -->|Single Batched POST| OSV["OSV.dev /v1/querybatch"]
-    FastAPI -->|NullPool + pool_pre_ping| Neon["Neon PostgreSQL"]
+    FastAPI -->|Lazy NullPool + SSL| Neon["Neon PostgreSQL"]
     </pre>
   </section>
 
   <section class="grid grid-cols-1 md:grid-cols-2 gap-6">
     <div class="rounded-2xl bg-navy-900 border border-slate-800 p-6 space-y-3">
-      <h3 class="text-lg font-bold text-emerald-300">Secret Handling &amp; Token Encryption</h3>
+      <h3 class="text-lg font-bold text-emerald-300">Safety Guarantees</h3>
       <ul class="text-sm text-slate-300 space-y-2 list-disc list-inside">
-        <li><strong>Never store raw secrets:</strong> Matched credentials are immediately masked to <code class="text-cyan-300">abcd****</code> before leaving the scanner.</li>
-        <li><strong>Fernet at rest:</strong> GitHub OAuth tokens are encrypted with <code class="text-cyan-300">FERNET_KEY</code> before persisting to PostgreSQL.</li>
-        <li><strong>Stateless sessions:</strong> Starlette <code class="text-cyan-300">SessionMiddleware</code> signs cookies with HMAC (<code class="text-cyan-300">HttpOnly</code>, <code class="text-cyan-300">SameSite=Lax</code>, <code class="text-cyan-300">Secure</code> in prod).</li>
+        <li><strong>Static analysis only:</strong> Scanned code is never executed, imported, or installed.</li>
+        <li><strong>No default-branch pushes:</strong> Auto-fix PRs always branch from <code class="text-cyan-300">pipeguard/fixes-*</code> after you preview the full diff and click Create Pull Request.</li>
+        <li><strong>Zero raw secrets stored:</strong> Credentials are masked to <code class="text-cyan-300">abcd****</code> before leaving the scanner; OAuth tokens are Fernet-encrypted at rest.</li>
+        <li><strong>Least-privilege OAuth:</strong> Starts with read-only <code class="text-cyan-300">read:user</code>; write scope is requested only if you enable auto-fix PRs.</li>
       </ul>
     </div>
 
     <div class="rounded-2xl bg-navy-900 border border-slate-800 p-6 space-y-3">
-      <h3 class="text-lg font-bold text-cyan-300">Archive &amp; Serverless Hardening</h3>
+      <h3 class="text-lg font-bold text-cyan-300">7 Pure-Python Static Engines</h3>
       <ul class="text-sm text-slate-300 space-y-2 list-disc list-inside">
-        <li><strong>No <code class="text-cyan-300">git clone</code>:</strong> Uses GitHub Zipball REST API extracted to <code class="text-cyan-300">/tmp</code> and deleted in a <code class="text-cyan-300">finally</code> block.</li>
-        <li><strong>Zip-slip &amp; zip-bomb guards:</strong> Rejects <code class="text-cyan-300">..</code> traversal, symlinks, &gt;25 MB archives, &gt;1,500 files, and &gt;500 KB files.</li>
-        <li><strong>Strict URL validation:</strong> Accepts only <code class="text-cyan-300">https://github.com/owner/repo</code> or <code class="text-cyan-300">owner/repo</code> to eliminate SSRF.</li>
+        <li><strong>Secrets:</strong> Regex rules + Shannon entropy with placeholder filtering.</li>
+        <li><strong>Python Security (AST):</strong> Injection, unsafe deserialization, crypto, Flask/Django/FastAPI misconfigs.</li>
+        <li><strong>Bug &amp; Quality (AST):</strong> Mutable defaults, bare except, unused imports, unclosed files.</li>
+        <li><strong>Dependencies (OSV.dev):</strong> Batched PyPI/npm CVE checks with fixed versions.</li>
+        <li><strong>Dockerfile, GitHub Actions, Compose &amp; Frontend:</strong> Container hardening, CI risks, DB bindings, XSS &amp; SRI basics.</li>
       </ul>
     </div>
 
     <div class="rounded-2xl bg-navy-900 border border-slate-800 p-6 space-y-3">
-      <h3 class="text-lg font-bold text-amber-300">Scoring Model (0&ndash;100, A&ndash;F)</h3>
+      <h3 class="text-lg font-bold text-amber-300">Split Security &amp; Quality Scoring</h3>
       <p class="text-sm text-slate-300 leading-relaxed">
-        Scans start at 100 and deduct: <strong>Critical (-20)</strong>, <strong>High (-10)</strong>, <strong>Medium (-5)</strong>, <strong>Low (-2)</strong>. Penalties per distinct <code class="text-cyan-300">rule_id</code> are capped at 30 points so a single noisy rule cannot mask or dominate other risk categories.
+        Every scan computes a <strong>Security score (0&ndash;100)</strong> and a separate <strong>Quality score (0&ndash;100)</strong>. Quality hints can lower the headline score by at most 5 points. Findings in tests, docs, examples, fixtures, benchmarks, and scripts count at most 25% penalty, and framework/library repos downgrade library-normal patterns by one severity level. Only-low/medium repos cannot score below 60, while real leaked credentials or critical exploits can drop below 40.
       </p>
     </div>
 
     <div class="rounded-2xl bg-navy-900 border border-slate-800 p-6 space-y-3">
-      <h3 class="text-lg font-bold text-rose-300">Web &amp; API Protections</h3>
+      <h3 class="text-lg font-bold text-rose-300">Archive &amp; Web Hardening</h3>
       <ul class="text-sm text-slate-300 space-y-2 list-disc list-inside">
-        <li><strong>CSRF protection:</strong> Required on all state-changing forms and HTMX <code class="text-cyan-300">X-CSRF-Token</code> headers.</li>
-        <li><strong>Constant-time signatures:</strong> GitHub webhooks (<code class="text-cyan-300">X-Hub-Signature-256</code>) and Cron bearer tokens use <code class="text-cyan-300">hmac.compare_digest</code>.</li>
-        <li><strong>Privacy-preserving rate limit:</strong> Public demo limits 5 scans/hr using SHA-256 hashed IPs in PostgreSQL.</li>
+        <li><strong>Zip-slip &amp; zip-bomb guards:</strong> Rejects traversal, symlinks, &gt;25 MB zips, &gt;1,500 files, and &gt;500 KB files; deletes <code class="text-cyan-300">/tmp</code> files immediately.</li>
+        <li><strong>SSRF-safe URL validation:</strong> Accepts only <code class="text-cyan-300">https://github.com/owner/repo</code> or <code class="text-cyan-300">owner/repo</code>.</li>
+        <li><strong>Web protections:</strong> Signed HttpOnly cookies, CSRF tokens on forms/HTMX, strict CSP, constant-time webhook/cron verification, and hashed-IP rate limiting (5/hr on <code class="text-cyan-300">/demo</code>).</li>
       </ul>
     </div>
   </section>

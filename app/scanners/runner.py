@@ -19,8 +19,8 @@ from app.scanners.python_security import scan_python_security
 from app.scanners.secrets import scan_text_for_secrets
 from app.scanners.zip_fetcher import fetch_and_extract_repo
 from app.schemas.scan import FindingItem, ScoreBreakdown
-from app.services.scoring import calculate_score
-from app.services.stack_detector import detect_stack
+from app.services.scoring import apply_library_downgrades, calculate_score
+from app.services.stack_detector import detect_stack, is_library_repo
 
 _SEVERITY_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
 
@@ -83,6 +83,8 @@ def scan_extracted_files(
         findings.extend(scan_dependencies_with_osv(dependencies, client=osv_client))
 
     detected_stack = detect_stack(loaded_files)
+    lib_repo = is_library_repo(loaded_files)
+    findings = apply_library_downgrades(findings, lib_repo)
 
     findings.sort(
         key=lambda f: (
@@ -92,7 +94,7 @@ def scan_extracted_files(
             f.line_number or 0,
         )
     )
-    breakdown = calculate_score(findings)
+    breakdown = calculate_score(findings, is_library_repo=lib_repo)
 
     return ScanExecutionResult(
         files_scanned=len(files),

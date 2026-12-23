@@ -10,6 +10,7 @@ _TEST_OR_DOCS_DIRS = frozenset(
         "testing",
         "doc",
         "docs",
+        "docs_src",
         "example",
         "examples",
         "sample",
@@ -20,6 +21,7 @@ _TEST_OR_DOCS_DIRS = frozenset(
         "benchmarks",
         "demo",
         "tutorials",
+        "scripts",
     }
 )
 

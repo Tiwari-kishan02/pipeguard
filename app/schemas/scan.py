@@ -109,15 +109,20 @@ class ScoreDeduction(BaseModel):
 
 
 class ScoreBreakdown(BaseModel):
-    """Computed security score, grade, severity counts, and deduction trace."""
+    """Computed security & quality scores, grade, severity counts, and deduction trace."""
 
     score: int = Field(..., ge=0, le=100)
+    security_score: int = Field(100, ge=0, le=100)
+    quality_score: int = Field(100, ge=0, le=100)
+    quality_impact: int = Field(0, ge=0, le=5)
+    is_library_repo: bool = False
     grade: Literal["A", "B", "C", "D", "F"]
     critical_count: int = 0
     high_count: int = 0
     medium_count: int = 0
     low_count: int = 0
     info_count: int = 0
+    top_reasons: list[str] = Field(default_factory=list)
     deductions: list[ScoreDeduction] = Field(default_factory=list)
 
 

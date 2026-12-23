@@ -71,7 +71,16 @@ def _persist_result(
     scan.info_count = result.breakdown.info_count
     scan.detected_stack = json.dumps(result.detected_stack)
     scan.scanner_versions = json.dumps(result.scanner_versions)
-    scan.score_breakdown_json = json.dumps([d.model_dump() for d in result.breakdown.deductions])
+    scan.score_breakdown_json = json.dumps(
+        {
+            "security_score": result.breakdown.security_score,
+            "quality_score": result.breakdown.quality_score,
+            "quality_impact": result.breakdown.quality_impact,
+            "is_library_repo": result.breakdown.is_library_repo,
+            "top_reasons": result.breakdown.top_reasons,
+            "deductions": [d.model_dump() for d in result.breakdown.deductions],
+        }
+    )
     scan.fixed_count = fixed_count
     scan.new_count = new_count
     scan.status = "completed"

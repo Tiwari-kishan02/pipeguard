@@ -1,6 +1,8 @@
-# PipeGuard
+# PipeGuard — Secure Code Mentor
 
-**PipeGuard** is a serverless CI/CD security scanner for GitHub repositories. Built with Python 3.12, FastAPI, SQLAlchemy 2.0, Jinja2 + HTMX + Tailwind CSS, and Neon PostgreSQL, it inspects repositories on demand or via GitHub push webhooks for leaked secrets, vulnerable dependencies, and insecure Dockerfiles—returning a deterministic **0–100 security score (Grade A–F)**, actionable remediation advice, and audit-ready reports.
+> Scan your GitHub projects for security holes and bugs, learn why they matter, and fix them with one reviewable Pull Request.
+
+**PipeGuard** is a serverless Secure Code Mentor for full-stack Python developers. Built with Python 3.12, FastAPI, SQLAlchemy 2.0, Jinja2 + HTMX + Tailwind CSS, and Neon PostgreSQL, it analyses GitHub repositories statically across **7 pure-Python engines** (secrets, Python AST security, bug/quality hints, Dockerfile, GitHub Actions/compose/config hygiene, frontend basics, and OSV.dev dependencies), computes transparent **Security & Quality scores**, teaches every finding in the built-in **Security Academy**, and opens reviewable **auto-fix Pull Requests** on a new branch.
 
 ---
 

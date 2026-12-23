@@ -86,7 +86,18 @@
           <span class="text-slate-400 text-sm">/ 100</span>
         </div>
         {% if display_scan and display_scan.status == "completed" %}
-          <p class="text-xs text-slate-400 mt-2">{{ display_scan.files_scanned }} files scanned</p>
+          <p class="text-xs text-cyan-300 font-semibold mt-2">
+            Security {{ score_meta.security_score }} / Quality {{ score_meta.quality_score }}
+            {% if score_meta.is_library_repo %}<span class="ml-1 px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px]">Library mode</span>{% endif %}
+          </p>
+          <p class="text-xs text-slate-400 mt-1">{{ display_scan.files_scanned }} files scanned</p>
+          {% if score_meta.top_reasons %}
+            <ul class="mt-2 space-y-0.5 text-[11px] text-slate-400">
+              {% for reason in score_meta.top_reasons[:3] %}
+                <li class="truncate">&bull; {{ reason }}</li>
+              {% endfor %}
+            </ul>
+          {% endif %}
           {% if display_scan.fixed_count or display_scan.new_count %}
             <div class="mt-2 inline-flex items-center gap-2 text-[11px] px-2.5 py-1 rounded-full bg-navy-950 border border-slate-800">
               <span class="text-emerald-300 font-semibold">{{ display_scan.fixed_count }} fixed</span>
