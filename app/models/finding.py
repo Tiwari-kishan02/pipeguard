@@ -31,6 +31,7 @@ class Finding(Base):
     in_test_or_docs: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
     fingerprint: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
+    user_status: Mapped[str] = mapped_column(String(16), default="open", index=True, nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False)
     fix_suggestion: Mapped[str] = mapped_column(Text, nullable=False)
 

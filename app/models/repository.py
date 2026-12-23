@@ -37,6 +37,7 @@ class Repository(Base):
     default_branch: Mapped[str] = mapped_column(String(128), default="main", nullable=False)
     is_private: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     webhook_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    badge_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     detected_stack: Mapped[str | None] = mapped_column(Text, nullable=True)
     issues_fixed_total: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     created_at: Mapped[datetime] = mapped_column(

@@ -10,7 +10,19 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app.config import get_settings
 from app.middleware import SecurityHeadersMiddleware
-from app.routers import academy, auth, autofix, cron, demo, health, pages, repos, scans, webhooks
+from app.routers import (
+    academy,
+    auth,
+    autofix,
+    badge,
+    cron,
+    demo,
+    health,
+    pages,
+    repos,
+    scans,
+    webhooks,
+)
 from app.templating import templates
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -54,6 +66,7 @@ def create_app() -> FastAPI:
     application.include_router(pages.router)
     application.include_router(auth.router)
     application.include_router(repos.router)
+    application.include_router(badge.router)
     application.include_router(autofix.router)
     application.include_router(scans.router)
     application.include_router(academy.router)

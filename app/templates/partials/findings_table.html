@@ -95,17 +95,40 @@
               </div>
               <p class="text-xs text-emerald-300/90"><strong>Fix:</strong> {{ g.fix_suggestion }}</p>
 
+              {% if g.is_secret_exposure %}
+                <div class="rounded-lg border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-100 space-y-1">
+                  <div class="font-bold text-rose-300">Committed Secret Remediation (Deleting the file is NOT enough)</div>
+                  <p>Anyone with repository access can still read the secret from git history:</p>
+                  <ol class="list-decimal list-inside space-y-0.5 text-rose-100/90">
+                    <li><strong>Rotate / revoke</strong> the secret immediately in the provider console.</li>
+                    <li><strong>Remove it from git history</strong> using <code class="text-amber-300">git filter-repo</code> or <code class="text-amber-300">BFG Repo-Cleaner</code>.</li>
+                    <li><strong>Force-push warning:</strong> rewriting history requires a force-push and re-cloning by collaborators.</li>
+                    <li>Load secrets from <strong>environment variables</strong> or a secrets manager (never commit <code class="text-amber-300">.env</code>).</li>
+                  </ol>
+                </div>
+              {% elif not g.autofix_available and g.good_example %}
+                <details class="rounded-lg border border-slate-700/80 bg-navy-900/70 overflow-hidden">
+                  <summary class="px-3 py-2 cursor-pointer text-[11px] font-semibold text-cyan-300 hover:bg-navy-800/50">
+                    Suggested fix example (requires human review &mdash; not auto-applied)
+                  </summary>
+                  <pre class="p-3 border-t border-slate-800 text-[11px] text-emerald-200 font-mono overflow-x-auto"><code>{{ g.good_example }}</code></pre>
+                </details>
+              {% endif %}
+
               <div class="divide-y divide-slate-800/80 rounded-lg border border-slate-800 bg-navy-900">
                 {% for f in g.occurrences %}
                   <div class="p-3 text-xs space-y-1.5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                       <span class="font-mono text-slate-200 break-all">{{ f.file_path }}{% if f.line_number %}:{{ f.line_number }}{% endif %}</span>
-                      <div class="flex items-center gap-2">
+                      <div class="flex flex-wrap items-center gap-2">
                         {% if f.masked_preview %}
                           <code class="px-2 py-0.5 rounded bg-navy-950 border border-slate-800 text-amber-300">{{ f.masked_preview }}</code>
                         {% endif %}
                         {% if f.note %}
                           <span class="text-[10px] text-amber-300/90 italic">{{ f.note }}</span>
+                        {% endif %}
+                        {% if is_owner_view %}
+                          {% include "partials/finding_status_controls.html" %}
                         {% endif %}
                       </div>
                     </div>

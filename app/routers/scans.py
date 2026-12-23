@@ -1,15 +1,16 @@
 """Scan findings filter partial, JSON export, and printable HTML report routes."""
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.responses import HTMLResponse, JSONResponse
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.models.finding import Finding
 from app.models.scan import Scan
 from app.models.user import User
 from app.schemas.scan import FindingItem, ScanExport, ScanSummary
-from app.services.auth import get_current_user_optional
-from app.services.crypto import get_or_create_csrf_token
+from app.services.auth import get_current_user_optional, require_current_user
+from app.services.crypto import get_or_create_csrf_token, require_csrf
 from app.services.findings_view import build_findings_view
 from app.templating import templates
 
@@ -63,7 +64,61 @@ def filter_scan_findings(
     return templates.TemplateResponse(
         request,
         "partials/findings_table.html",
-        {"scan": scan, **view},
+        {
+            "scan": scan,
+            "is_owner_view": bool(
+                user is not None
+                and scan.repository_id is not None
+                and scan.repository is not None
+                and scan.repository.user_id == user.id
+            ),
+            **view,
+        },
+    )
+
+
+@router.post(
+    "/findings/{finding_id}/status",
+    response_class=HTMLResponse,
+    dependencies=[Depends(require_csrf)],
+)
+def update_finding_status(
+    finding_id: int,
+    request: Request,
+    status_value: str = Form(..., alias="status"),
+    user: User = Depends(require_current_user),
+    db: Session = Depends(get_db),
+):
+    """Toggle per-finding status (open / fixed / ignored) for an owned repository."""
+    if status_value not in {"open", "fixed", "ignored"}:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Status must be open, fixed, or ignored.",
+        )
+
+    finding = db.get(Finding, finding_id)
+    if finding is None or finding.scan is None or finding.scan.repository is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Finding not found.")
+
+    repo = finding.scan.repository
+    if repo.user_id != user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have permission to update this finding.",
+        )
+
+    previous = finding.user_status or "open"
+    finding.user_status = status_value
+    if previous != "fixed" and status_value == "fixed":
+        repo.issues_fixed_total = (repo.issues_fixed_total or 0) + 1
+    elif previous == "fixed" and status_value != "fixed":
+        repo.issues_fixed_total = max(0, (repo.issues_fixed_total or 0) - 1)
+    db.commit()
+
+    return templates.TemplateResponse(
+        request,
+        "partials/finding_status_controls.html",
+        {"f": finding},
     )
 
 

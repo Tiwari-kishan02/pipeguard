@@ -1,5 +1,6 @@
 """Safe in-memory autofix engine generating unified diffs (zero repo execution, zero raw secrets)."""
 
+import ast
 import difflib
 import re
 import shlex
@@ -330,6 +331,12 @@ def generate_autofix_patches(
             updated, applied = _fix_requirements_txt(original, file_findings)
         elif lower.endswith(".py"):
             updated, applied = _fix_python_file(original, rule_ids)
+            if applied and updated != original:
+                try:
+                    ast.parse(updated)
+                except SyntaxError:
+                    # Never propose syntactically invalid Python patches.
+                    continue
 
         if applied and updated != original:
             diff_text = _make_diff(file_path, original, updated)

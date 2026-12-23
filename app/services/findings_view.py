@@ -27,6 +27,7 @@ class FindingGroup:
     fix_suggestion: str
     occurrences: list[Finding]
     has_test_or_docs_only: bool
+    is_secret_exposure: bool = False
 
 
 def parse_json_list(raw: str | None) -> list:
@@ -96,6 +97,10 @@ def _build_groups(items_list: list[Finding]) -> list[FindingGroup]:
                 fix_suggestion=top.fix_suggestion,
                 occurrences=items,
                 has_test_or_docs_only=all(i.in_test_or_docs for i in items),
+                is_secret_exposure=any(
+                    i.scanner_type == "secrets" or i.rule_id == "config-committed-env-file"
+                    for i in items
+                ),
             )
         )
 

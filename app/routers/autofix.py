@@ -1,8 +1,9 @@
-"""Safe autofix diff preview and explicit Pull Request creation routes."""
+"""Safe autofix diff preview, .diff download, and explicit Pull Request creation routes."""
 
+import re
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Form, HTTPException, Request, Response, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -16,7 +17,7 @@ from app.scanners.zip_fetcher import ScanError, fetch_and_extract_repo
 from app.services.auth import require_current_user
 from app.services.autofix import generate_autofix_patches
 from app.services.crypto import decrypt_token, get_or_create_csrf_token, require_csrf
-from app.services.github import create_autofix_pull_request
+from app.services.github import GitHubPRError, create_autofix_pull_request
 from app.templating import templates
 
 router = APIRouter(tags=["autofix"])
@@ -52,6 +53,15 @@ def _load_patches_for_repo(repo: Repository, scan: Scan, token: str | None):
     return generate_autofix_patches(file_contents, list(scan.findings))
 
 
+def _decrypt_or_none(encrypted: str | None) -> str | None:
+    if not encrypted:
+        return None
+    try:
+        return decrypt_token(encrypted)
+    except ValueError:
+        return None
+
+
 @router.get("/repos/{repo_id}/autofix", response_class=HTMLResponse)
 def preview_autofix_diffs(
     repo_id: int,
@@ -72,12 +82,7 @@ def preview_autofix_diffs(
     patches = []
     error_message: str | None = None
     if latest_scan is not None:
-        token: str | None = None
-        if user.encrypted_token:
-            try:
-                token = decrypt_token(user.encrypted_token)
-            except ValueError:
-                token = None
+        token = _decrypt_or_none(user.encrypted_token)
         try:
             patches = _load_patches_for_repo(repo, latest_scan, token)
         except ScanError as exc:
@@ -93,7 +98,43 @@ def preview_autofix_diffs(
             "scan": latest_scan,
             "patches": patches,
             "error_message": error_message,
+            "offer_diff_download": False,
             "pr_url": None,
+        },
+    )
+
+
+@router.post("/repos/{repo_id}/autofix.diff", dependencies=[Depends(require_csrf)])
+def download_autofix_diff(
+    repo_id: int,
+    selected_files: list[str] = Form(default=[]),
+    user: User = Depends(require_current_user),
+    db: Session = Depends(get_db),
+):
+    """Return selected safe autofix patches as a downloadable unified .diff file."""
+    repo = _owned_repo(repo_id, user, db)
+    latest_scan = db.scalar(
+        select(Scan)
+        .where(Scan.repository_id == repo.id, Scan.status == "completed")
+        .order_by(Scan.created_at.desc())
+        .limit(1)
+    )
+    if latest_scan is None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Run a scan first.")
+
+    token = _decrypt_or_none(user.encrypted_token)
+    patches = _load_patches_for_repo(repo, latest_scan, token)
+    chosen = [p for p in patches if not selected_files or p.file_path in selected_files]
+    if not chosen:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No patches selected.")
+
+    diff_bundle = "\n".join(p.diff_text for p in chosen)
+    safe_name = re.sub(r"[^A-Za-z0-9._-]+", "-", repo.full_name).strip("-") or "repo"
+    return Response(
+        content=diff_bundle,
+        media_type="text/x-diff; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="pipeguard-fixes-{safe_name}.diff"',
         },
     )
 
@@ -125,11 +166,25 @@ def create_pr_from_autofix(
     if latest_scan is None:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Run a scan first.")
 
-    token = decrypt_token(user.encrypted_token) if user.encrypted_token else ""
+    token = _decrypt_or_none(user.encrypted_token) or ""
     if not token:
-        raise HTTPException(
+        return templates.TemplateResponse(
+            request,
+            "autofix.html",
+            {
+                "user": user,
+                "csrf_token": csrf_token,
+                "repo": repo,
+                "scan": latest_scan,
+                "patches": [],
+                "error_message": (
+                    "Your GitHub access token is missing or expired. "
+                    "Please sign out and log in again."
+                ),
+                "offer_diff_download": False,
+                "pr_url": None,
+            },
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Missing GitHub access token. Please sign in again.",
         )
 
     patches = _load_patches_for_repo(repo, latest_scan, token)
@@ -147,6 +202,7 @@ def create_pr_from_autofix(
                 "error_message": (
                     "Select at least one safe fix patch before creating a Pull Request."
                 ),
+                "offer_diff_download": False,
                 "pr_url": None,
             },
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -162,7 +218,7 @@ def create_pr_from_autofix(
 
     pr_body = (
         "## PipeGuard Automated Security & Quality Fixes\n\n"
-        "These low-risk static fixes were reviewed and explicitly requested via PipeGuard.\n"
+        "This Pull Request was generated by PipeGuard and **must be reviewed** before merging.\n"
         "No secrets were included in this PR, and the default branch was never modified.\n\n"
         "### Files Updated\n"
         + "\n".join(f"- `{p.file_path}` — {p.summary}" for p in chosen)
@@ -182,7 +238,7 @@ def create_pr_from_autofix(
             pr_body=pr_body,
             access_token=token,
         )
-    except Exception:
+    except GitHubPRError as exc:
         return templates.TemplateResponse(
             request,
             "autofix.html",
@@ -192,13 +248,18 @@ def create_pr_from_autofix(
                 "repo": repo,
                 "scan": latest_scan,
                 "patches": patches,
-                "error_message": (
-                    "GitHub rejected the Pull Request. Ensure you granted repository write scope "
-                    "and have push permission to this repository."
-                ),
+                "error_message": exc.message,
+                "offer_diff_download": exc.code
+                in {
+                    "no_write_access",
+                    "rate_limited",
+                    "conflict",
+                    "branch_exists",
+                    "network_error",
+                },
                 "pr_url": None,
             },
-            status_code=status.HTTP_502_BAD_GATEWAY,
+            status_code=exc.status_code,
         )
 
     return templates.TemplateResponse(
@@ -211,6 +272,7 @@ def create_pr_from_autofix(
             "scan": latest_scan,
             "patches": chosen,
             "error_message": None,
+            "offer_diff_download": False,
             "pr_url": pr_data.get("html_url"),
         },
     )

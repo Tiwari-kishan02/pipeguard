@@ -267,9 +267,24 @@ def repo_detail(
             "chart_labels": chart_labels,
             "chart_scores": chart_scores,
             "webhook_url": f"{settings.BASE_URL}/webhooks/github",
+            "badge_url": f"{settings.BASE_URL}/badge/{repo.id}.svg",
+            "is_owner_view": True,
             **view,
         },
     )
+
+
+@router.post("/repos/{repo_id}/badge-toggle", dependencies=[Depends(require_csrf)])
+def toggle_repo_badge(
+    repo_id: int,
+    user: User = Depends(require_current_user),
+    db: Session = Depends(get_db),
+):
+    """Toggle opt-in public SVG score badge for a repository (private by default)."""
+    repo = _get_owned_repo(repo_id, user, db)
+    repo.badge_enabled = not bool(repo.badge_enabled)
+    db.commit()
+    return RedirectResponse(url=f"/repos/{repo.id}", status_code=status.HTTP_303_SEE_OTHER)
 
 
 @router.post("/repos/{repo_id}/scan", dependencies=[Depends(require_csrf)])

@@ -262,28 +262,53 @@
       {% endif %}
     </div>
 
-    <div class="rounded-2xl bg-navy-900 border border-slate-800 p-6 space-y-3">
-      <h2 class="text-lg font-bold text-white">GitHub Push Webhook</h2>
-      <p class="text-xs text-slate-400 leading-relaxed">
-        Add a webhook in your GitHub repository settings so pushes automatically queue scans:
-      </p>
-      <div class="space-y-2 text-xs">
-        <div>
-          <span class="text-slate-400">Payload URL:</span>
-          <code class="block mt-1 p-2 rounded bg-navy-950 border border-slate-800 text-cyan-300 break-all">{{ webhook_url }}</code>
+    <div class="rounded-2xl bg-navy-900 border border-slate-800 p-6 space-y-5">
+      <div class="space-y-3">
+        <h2 class="text-lg font-bold text-white">GitHub Push Webhook</h2>
+        <p class="text-xs text-slate-400 leading-relaxed">
+          Add a webhook in your GitHub repository settings so pushes automatically queue scans:
+        </p>
+        <div class="space-y-2 text-xs">
+          <div>
+            <span class="text-slate-400">Payload URL:</span>
+            <code class="block mt-1 p-2 rounded bg-navy-950 border border-slate-800 text-cyan-300 break-all">{{ webhook_url }}</code>
+          </div>
+          <div>
+            <span class="text-slate-400">Content type:</span>
+            <code class="text-slate-200 ml-1">application/json</code>
+          </div>
+          <div>
+            <span class="text-slate-400">Secret:</span>
+            <span class="text-slate-300 ml-1">Configured <code class="text-cyan-300">WEBHOOK_SECRET</code></span>
+          </div>
+          <div>
+            <span class="text-slate-400">Events:</span>
+            <span class="text-slate-300 ml-1">Just the <code class="text-emerald-300">push</code> event</span>
+          </div>
         </div>
-        <div>
-          <span class="text-slate-400">Content type:</span>
-          <code class="text-slate-200 ml-1">application/json</code>
+      </div>
+
+      <div class="pt-4 border-t border-slate-800 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-sm font-bold text-white">Public Score Badge</h3>
+          <span class="text-[10px] px-2 py-0.5 rounded-full {{ 'bg-emerald-500/15 border border-emerald-500/30 text-emerald-300' if repo.badge_enabled else 'bg-slate-800 border border-slate-700 text-slate-400' }}">
+            {{ "Enabled" if repo.badge_enabled else "Private" }}
+          </span>
         </div>
-        <div>
-          <span class="text-slate-400">Secret:</span>
-          <span class="text-slate-300 ml-1">Configured <code class="text-cyan-300">WEBHOOK_SECRET</code></span>
-        </div>
-        <div>
-          <span class="text-slate-400">Events:</span>
-          <span class="text-slate-300 ml-1">Just the <code class="text-emerald-300">push</code> event</span>
-        </div>
+        <p class="text-[11px] text-slate-400">Private by default. Enable to display a live grade badge in your README (only shows score &amp; grade).</p>
+        <form method="post" action="/repos/{{ repo.id }}/badge-toggle">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+          <button type="submit" class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition {{ 'bg-navy-800 hover:bg-navy-700 border-slate-700 text-slate-200' if repo.badge_enabled else 'bg-cyan-500/15 hover:bg-cyan-500/25 border-cyan-500/40 text-cyan-300' }}">
+            {{ "Disable Badge" if repo.badge_enabled else "Enable Score Badge" }}
+          </button>
+        </form>
+        {% if repo.badge_enabled %}
+          <div class="space-y-1.5 text-[11px]">
+            <img src="/badge/{{ repo.id }}.svg" alt="PipeGuard score badge for {{ repo.full_name }}" class="h-5" />
+            <span class="block text-slate-400">README snippet:</span>
+            <code class="block p-2 rounded bg-navy-950 border border-slate-800 text-emerald-300 break-all">[![PipeGuard Score]({{ badge_url }})]({{ badge_url | replace('/badge/', '/repos/') | replace('.svg', '') }})</code>
+          </div>
+        {% endif %}
       </div>
     </div>
   </section>

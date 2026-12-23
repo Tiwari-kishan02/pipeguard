@@ -31,7 +31,20 @@
   {% endif %}
 
   {% if error_message %}
-    <div class="rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 text-sm text-rose-200">{{ error_message }}</div>
+    <div class="rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 text-sm text-rose-200 space-y-3">
+      <p>{{ error_message }}</p>
+      {% if offer_diff_download and patches %}
+        <form method="post" action="/repos/{{ repo.id }}/autofix.diff" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+          {% for patch in patches %}
+            <input type="hidden" name="selected_files" value="{{ patch.file_path }}" />
+          {% endfor %}
+          <button type="submit" class="px-4 py-2 rounded-lg bg-navy-900 hover:bg-navy-800 border border-cyan-500/40 text-cyan-300 text-xs font-semibold transition">
+            Download .diff patch
+          </button>
+        </form>
+      {% endif %}
+    </div>
   {% endif %}
 
   {% if patches %}
@@ -59,6 +72,9 @@
 
       <div class="flex flex-wrap items-center justify-end gap-3 pt-2">
         <a href="/repos/{{ repo.id }}" class="px-4 py-2.5 rounded-xl bg-navy-800 border border-slate-700 text-slate-300 text-xs font-medium">Cancel</a>
+        <button type="submit" formaction="/repos/{{ repo.id }}/autofix.diff" class="px-4 py-2.5 rounded-xl bg-navy-800 hover:bg-navy-700 border border-cyan-500/40 text-cyan-300 text-xs font-semibold transition">
+          Download .diff
+        </button>
         {% if user.has_write_scope %}
           <button type="submit" class="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-navy-950 font-bold text-sm transition shadow-lg shadow-emerald-500/20">
             <span class="js-btn-label" data-loading-text="Creating Pull Request...">Create Pull Request</span>

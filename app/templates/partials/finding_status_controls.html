@@ -1,0 +1,19 @@
+<div id="finding-status-{{ f.id }}" class="inline-flex items-center gap-1 text-[10px]">
+  {% set cur = f.user_status | default('open') %}
+  <button
+    type="button"
+    hx-post="/scans/findings/{{ f.id }}/status"
+    hx-vals='{"status": "{{ "open" if cur == "fixed" else "fixed" }}"}'
+    hx-target="#finding-status-{{ f.id }}"
+    hx-swap="outerHTML"
+    class="px-2 py-0.5 rounded border transition {{ 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300 font-semibold' if cur == 'fixed' else 'bg-navy-950 border-slate-700 text-slate-400 hover:text-emerald-300' }}"
+  >{{ "Fixed ✓" if cur == "fixed" else "Mark fixed" }}</button>
+  <button
+    type="button"
+    hx-post="/scans/findings/{{ f.id }}/status"
+    hx-vals='{"status": "{{ "open" if cur == "ignored" else "ignored" }}"}'
+    hx-target="#finding-status-{{ f.id }}"
+    hx-swap="outerHTML"
+    class="px-2 py-0.5 rounded border transition {{ 'bg-slate-700 border-slate-500 text-slate-200 font-semibold' if cur == 'ignored' else 'bg-navy-950 border-slate-700 text-slate-400 hover:text-slate-200' }}"
+  >{{ "Ignored" if cur == "ignored" else "Ignore" }}</button>
+</div>
