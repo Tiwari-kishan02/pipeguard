@@ -237,6 +237,7 @@ def _extract_fixed_version(vuln: dict, pkg_name: str) -> str | None:
 def scan_dependencies_with_osv(
     dependencies: list[PackageDependency],
     client: httpx.Client | None = None,
+    warnings_out: list[str] | None = None,
 ) -> list[FindingItem]:
     """Query OSV.dev querybatch in a single request and return normalized findings."""
     if not dependencies:
@@ -310,6 +311,11 @@ def scan_dependencies_with_osv(
             except httpx.HTTPError:
                 continue
     except httpx.HTTPError:
+        if warnings_out is not None:
+            warnings_out.append(
+                "OSV.dev dependency database timed out or was unreachable — "
+                "scan completed without dependency advisory results."
+            )
         return []
     finally:
         if owns_client:

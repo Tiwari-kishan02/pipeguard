@@ -51,6 +51,7 @@ class Settings(BaseSettings):
     FERNET_KEY: str = ""
     WEBHOOK_SECRET: str = ""
     CRON_SECRET: str = ""
+    ANTHROPIC_API_KEY: str = ""
 
     # Hard serverless scan limits (must finish under 30s)
     MAX_ZIP_BYTES: int = 25 * 1024 * 1024  # 25 MB

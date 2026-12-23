@@ -124,6 +124,7 @@ def extract_zip_safely(
     max_files: int | None = None,
     max_file_bytes: int | None = None,
     max_total_uncompressed: int | None = None,
+    skipped_counter: list[int] | None = None,
 ) -> list[tuple[str, Path]]:
     """Safely extract scannable text files from a zip archive.
 
@@ -185,6 +186,9 @@ def extract_zip_safely(
                     raise ScanError("Unsafe path detected in archive (zip-slip protection).")
 
                 if len(extracted) >= file_limit:
+                    if skipped_counter is not None:
+                        skipped_counter[0] += 1
+                        continue
                     raise ScanLimitError(
                         f"Repository exceeds the maximum of {file_limit} scannable files."
                     )
@@ -233,6 +237,7 @@ def fetch_and_extract_repo(
     ref: str | None = None,
     token: str | None = None,
     client: httpx.Client | None = None,
+    warnings_out: list[str] | None = None,
 ) -> Iterator[list[tuple[str, Path]]]:
     """Download GitHub zipball to /tmp, yield extracted files, and delete afterwards."""
     normalized = parse_github_repo_input(repo_full_name)
@@ -267,9 +272,18 @@ def fetch_and_extract_repo(
                     raise ScanError(
                         f"Repository '{normalized}' was not found or is private without access."
                     )
+                if resp.status_code == 409:
+                    raise ScanError(
+                        f"Repository '{normalized}' appears to be empty (no commits yet)."
+                    )
+                rl_remaining = resp.headers.get("x-ratelimit-remaining", "")
+                if resp.status_code == 429 or (resp.status_code == 403 and rl_remaining == "0"):
+                    raise ScanError(
+                        "GitHub API rate limit reached. Please wait a few minutes and try again."
+                    )
                 if resp.status_code == 401 or resp.status_code == 403:
                     raise ScanError(
-                        "GitHub denied access to this repository (check token or rate limits)."
+                        "GitHub denied access to this repository (check token permissions)."
                     )
                 if resp.status_code >= 400:
                     raise ScanError(
@@ -303,6 +317,19 @@ def fetch_and_extract_repo(
             if owns_client:
                 http.close()
 
-        files = extract_zip_safely(zip_path=zip_path, dest_dir=extract_dir)
+        skipped = [0]
+        files = extract_zip_safely(
+            zip_path=zip_path,
+            dest_dir=extract_dir,
+            skipped_counter=skipped if warnings_out is not None else None,
+        )
+        if warnings_out is not None and skipped[0] > 0:
+            settings_max = get_settings().MAX_FILES_SCANNED
+            warnings_out.append(
+                f"Partial scan: scanned the first {settings_max} files and skipped "
+                f"{skipped[0]} additional file(s) to stay within serverless limits."
+            )
+        if warnings_out is not None and not files:
+            warnings_out.append("Repository appears empty or contains no scannable text files.")
         zip_path.unlink(missing_ok=True)
         yield files

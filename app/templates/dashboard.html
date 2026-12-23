@@ -1,5 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Dashboard — PipeGuard{% endblock %}
+{% block head_extra %}
+<meta name="robots" content="noindex,nofollow" />
+{% endblock %}
 
 {% block content %}
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10">
@@ -186,6 +189,22 @@
         No GitHub repositories loaded. Use the manual connect form above to connect any accessible repository.
       </div>
     {% endif %}
+  </section>
+
+  <section class="rounded-2xl bg-navy-900/70 border border-slate-800 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div class="text-xs text-slate-400 space-y-1">
+      <div class="font-semibold text-slate-200">Account Privacy &amp; Data Controls</div>
+      <p>
+        Want to revoke OAuth permissions directly? Visit
+        <a href="https://github.com/settings/applications" target="_blank" rel="noopener noreferrer" class="text-cyan-300 hover:underline">GitHub Settings &rarr; Applications &nearr;</a>.
+      </p>
+    </div>
+    <form method="post" action="/auth/delete-account" onsubmit="return confirm('Disconnect GitHub and permanently delete your PipeGuard account, projects, scans, findings, and lesson progress?');">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+      <button type="submit" class="px-4 py-2 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/40 text-rose-300 text-xs font-semibold transition whitespace-nowrap">
+        Disconnect GitHub &amp; Delete My Data
+      </button>
+    </form>
   </section>
 </div>
 {% endblock %}

@@ -20,19 +20,34 @@ flowchart LR
 
 ---
 
+## Screenshots
+
+> Screenshots go in `docs/screenshots/`. Replace these placeholders after capturing live views:
+> - `docs/screenshots/landing.png` — Homepage & safety model
+> - `docs/screenshots/demo-scan.png` — Public demo scan with split Security / Quality score
+> - `docs/screenshots/academy.png` — Security Academy with guide, filters & glossary
+> - `docs/screenshots/autofix-diff.png` — Safe auto-fix unified diff preview & PR flow
+
+---
+
 ## Features
 
-- **GitHub OAuth Authentication & Encrypted Token Storage:** Stateless signed-cookie sessions (`SessionMiddleware`) paired with Fernet-encrypted GitHub OAuth access tokens at rest.
-- **3 Pure-Python Scanning Engines (Zero External Binaries):**
-  1. **Secrets Scanner (`app/rules/secret_rules.json` + Shannon Entropy):** Data-driven regex rules for AWS keys, GitHub tokens, Google API keys, Slack tokens, Stripe live/test keys, PEM private key headers, JWTs, and generic config passwords, plus high-entropy detection. Raw secrets are **never** stored—only masked previews (`abcd****`), file path, and line number.
-  2. **Dependency Scanner (OSV.dev):** Parses pinned dependencies from `requirements.txt`, `package.json`, and `package-lock.json` and queries `https://api.osv.dev/v1/querybatch` in a single batched request (with bounded detail enrichment via `/v1/vulns/{id}` for up to 10 unique advisories), mapping CVSS/advisory severities to `critical`/`high`/`medium`/`low`.
-  3. **Dockerfile Hardening Scanner:** Flags root `USER`, `:latest` or untagged `FROM` images, `ADD` instead of `COPY`, `curl | sh` / `wget | sh` patterns, secrets in `ENV`/`ARG`, missing `HEALTHCHECK`, `apt-get install` hygiene (`--no-install-recommends` and `rm -rf /var/lib/apt/lists/*`), and `EXPOSE 22`.
-- **Deterministic Scoring & Grading:** Starts at `100` and subtracts per finding (`critical: 20`, `high: 10`, `medium: 5`, `low: 2`) with a **30-point cap per rule type** so one noisy rule cannot dominate. Grades: `A` (90+), `B` (75–89), `C` (60–74), `D` (40–59), `F` (<40).
-- **Dashboard & Repository Security Posture:** Connect public/private repos, trigger synchronous scans with HTMX loading states, filter findings by severity, and track historical scores on a Chart.js trend chart.
-- **GitHub Push Webhooks & Vercel Cron:** `POST /webhooks/github` verifies `X-Hub-Signature-256` in constant time and queues scans under 2 seconds; run queued scans manually on the repo page or automatically via Vercel Cron (`GET /api/cron/run-queued`).
-- **Audit Exports:** Download any scan as JSON (`/scans/{id}/export.json`) or open a clean, printable HTML report (`/scans/{id}/report`).
-- **Public Demo Scanner (`/demo`):** Try scanning any public `github.com` repository without logging in, protected by a PostgreSQL-backed rate limiter (`5 scans/hour/IP` using SHA-256 hashed IPs).
-- **Architecture Showcase (`/how-it-works`):** Interactive Mermaid architecture diagram and security threat-model breakdown.
+- **GitHub OAuth Authentication & Encrypted Token Storage:** Starts with **read-only** `read:user` scope. Write scope (`public_repo` or `repo`) is requested **only** when you click **Enable Auto-Fix PRs**. Tokens are Fernet-encrypted at rest.
+- **7 Pure-Python Static Analysis Engines (65 Rules, Zero External Binaries):**
+  1. **Secrets Scanner (`app/rules/secret_rules.json` + Shannon Entropy):** AWS keys, GitHub tokens, Google API keys, Slack tokens, Stripe keys, PEM headers, JWTs, generic passwords. Raw secrets are **never** stored — only masked previews (`abcd****`).
+  2. **Python AST Security Scanner:** `eval`/`exec`, `pickle`/`yaml.load`, `subprocess shell=True`, SQL injection, Jinja2 XSS, Flask/Django debug misconfigs, CORS wildcard+credentials, `verify=False`, weak hashes, insecure `random`, JWT flaws, `tempfile.mktemp`, open redirects, path traversal, `assert` auth, broad `except: pass`.
+  3. **Python Bug & Quality Hints:** Unused imports, mutable defaults, bare except, `== None`, shadowed builtins, unreachable code, missing `await`, unclosed files, placeholder-less f-strings.
+  4. **Dependency Scanner (OSV.dev):** Parses pinned `requirements.txt`, `package.json`, and `package-lock.json`, batches queries to `https://api.osv.dev/v1/querybatch`, enriches advisories with fixed versions, and continues gracefully if OSV times out.
+  5. **Dockerfile Hardening:** Root `USER`, `:latest` tags, `ADD` vs `COPY`, `curl | sh`, secrets in `ENV`/`ARG`, missing `HEALTHCHECK`, `apt-get` hygiene, `EXPOSE 22`.
+  6. **Config, GitHub Actions & docker-compose Hygiene:** Committed `.env`, missing `.gitignore` entries, unpinned deps, `pull_request_target` risks, `write-all` permissions, echoed secrets, unpinned actions, exposed DB ports.
+  7. **Frontend Basics:** `innerHTML`/DOM XSS, inline handlers, missing CDN SRI, mixed content, JS `eval`, `localStorage` tokens.
+- **Split Security & Quality Scoring (Library-Aware):** Headline score reflects security; quality hints can lower it by at most 5 points. Library/framework repos downgrade normal framework patterns by 1 level. Test/docs/examples findings count at most 25% penalty (max 3 pts) in a collapsed group.
+- **Security Academy (`/academy`):** Lesson per rule with vulnerable vs secure code, OWASP Top 10, checklist, learning path, glossary (`/academy/glossary`), collapsible Guide & Legend, tooltips, search/filters, and browser-checked quizzes.
+- **Auto-Fix Diff Preview & Safe PRs:** In-memory unified diffs verified with `ast.parse()`, optional downloadable `.diff`, structured GitHub error handling, and PR creation on a brand-new `pipeguard/fixes-<timestamp>` branch only after explicit click.
+- **Per-Finding Status & Opt-In Score Badge:** Mark findings **Fixed** / **Ignored** / **Open**, and opt into a private-by-default SVG badge (`/badge/<project_id>.svg`).
+- **Trust, Privacy & SEO:** `/privacy`, `/terms`, **Delete project**, **Disconnect GitHub & delete my data**, `robots.txt`, and `sitemap.xml` (private dashboards marked `noindex`).
+- **Optional AI Mentor (OFF by default):** Activated only when `ANTHROPIC_API_KEY` is set; sends only rule text and masked snippets, labels output *"AI suggestion, review before use"*, and never auto-applies fixes.
+- **Exports, Webhooks & Cron:** JSON export, printable HTML report, HMAC-SHA256 push webhooks, Vercel Cron (`GET /api/cron/run-queued`), `/health` (DB-independent), and `CRON_SECRET`-protected `/api/diagnostics`.
 
 ---
 
@@ -121,6 +136,9 @@ docker compose up --build
 | `CRON_SECRET` | Yes | Bearer token protecting `GET /api/cron/run-queued` (automatically sent by Vercel Cron when configured) |
 | `BASE_URL` | Yes | Canonical public URL without trailing slash (e.g., `https://pipeguard.kishantech.me` or `http://localhost:8000`) |
 | `ENVIRONMENT` | No | `development`, `production`, or `test` (enables `Secure` cookies and disables `/docs` in `production`) |
+| `ANTHROPIC_API_KEY` | No | Optional. Leave unset to keep AI explanations completely OFF. |
+
+See also: [SECURITY.md](SECURITY.md), [CHANGELOG.md](CHANGELOG.md), [CONTRIBUTING.md](CONTRIBUTING.md), [LICENSE](LICENSE), and [docs/INTERVIEW_NOTES.md](docs/INTERVIEW_NOTES.md).
 
 ---
 

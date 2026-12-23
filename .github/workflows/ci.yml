@@ -6,28 +6,27 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
-  lint-and-test:
+  verify:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@42375524e23c412d93fb67b49958b491fce71c38 # v5.4.0
         with:
           python-version: "3.12"
-          cache: "pip"
 
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements-dev.txt
+      - name: Install dev dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements-dev.txt
 
-      - name: Lint and format check with Ruff
-        run: |
-          ruff check .
-          ruff format --check .
+      - name: Lint and format check
+        run: ruff check . && ruff format --check .
 
-      - name: Run pytest suite
-        run: pytest -v
+      - name: Run test suite
+        run: python -m pytest -q
+
+      - name: Dogfooding self-scan (fail on critical findings)
+        run: python scripts/self_scan.py

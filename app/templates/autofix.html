@@ -1,5 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Auto-Fix Diff Preview — {{ repo.full_name }}{% endblock %}
+{% block head_extra %}
+<meta name="robots" content="noindex,nofollow" />
+{% endblock %}
 
 {% block content %}
 <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">

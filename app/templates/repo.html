@@ -2,6 +2,7 @@
 {% block title %}{{ repo.full_name }} — PipeGuard{% endblock %}
 
 {% block head_extra %}
+<meta name="robots" content="noindex,nofollow" />
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 {% endblock %}
 
@@ -311,6 +312,18 @@
         {% endif %}
       </div>
     </div>
+  </section>
+
+  <section class="rounded-2xl bg-navy-900/60 border border-rose-500/25 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="text-xs text-slate-400">
+      <strong class="text-rose-300">Danger zone:</strong> Delete this project from PipeGuard along with all saved scans and findings. (Your GitHub repo is untouched.)
+    </div>
+    <form method="post" action="/repos/{{ repo.id }}/delete" onsubmit="return confirm('Delete {{ repo.full_name }} and all its scans and findings from PipeGuard?');">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+      <button type="submit" class="px-4 py-2 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/40 text-rose-300 text-xs font-semibold transition whitespace-nowrap">
+        Delete Project
+      </button>
+    </form>
   </section>
 </div>
 {% endblock %}

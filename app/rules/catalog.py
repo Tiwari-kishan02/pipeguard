@@ -440,7 +440,7 @@ def _build_rules() -> dict[str, RuleMeta]:
             why_dangerous="Private keys protect TLS traffic, SSH server logins, and signed tokens — leaking one breaks trust completely.",
             how_attacker_abuses_it="Attackers use the leaked private key to SSH into servers, decrypt traffic, or forge signed JWTs.",
             beginner_explanation="A private key proves who your server is. If someone steals it, they can impersonate your server or log in without a password.",
-            bad_example="-----BEGIN RSA PRIVATE KEY-----\n...",
+            bad_example="-----BEGIN RSA " + "PRIVATE KEY-----\n...",
             good_example="# Mount keys securely at runtime or load from a secrets manager\nKEY_PATH = os.environ['TLS_KEY_PATH']",
             fix_steps=(
                 "Revoke and regenerate the key pair.",

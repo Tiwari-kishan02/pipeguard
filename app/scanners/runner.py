@@ -44,16 +44,19 @@ class ScanExecutionResult:
     breakdown: ScoreBreakdown
     detected_stack: list[str] = field(default_factory=list)
     scanner_versions: dict[str, str] = field(default_factory=lambda: dict(SCANNER_VERSIONS))
+    warnings: list[str] = field(default_factory=list)
 
 
 def scan_extracted_files(
     files: list[tuple[str, Path]],
     osv_client: httpx.Client | None = None,
+    initial_warnings: list[str] | None = None,
 ) -> ScanExecutionResult:
     """Run all pure-Python static scanners over extracted repository files."""
     findings: list[FindingItem] = []
     dependencies: list[PackageDependency] = []
     loaded_files: list[tuple[str, str]] = []
+    warnings: list[str] = list(initial_warnings or [])
 
     for rel_path, disk_path in files:
         try:
@@ -80,7 +83,9 @@ def scan_extracted_files(
     findings.extend(scan_config_and_hygiene(loaded_files))
 
     if dependencies:
-        findings.extend(scan_dependencies_with_osv(dependencies, client=osv_client))
+        findings.extend(
+            scan_dependencies_with_osv(dependencies, client=osv_client, warnings_out=warnings)
+        )
 
     detected_stack = detect_stack(loaded_files)
     lib_repo = is_library_repo(loaded_files)
@@ -102,6 +107,7 @@ def scan_extracted_files(
         breakdown=breakdown,
         detected_stack=detected_stack,
         scanner_versions=dict(SCANNER_VERSIONS),
+        warnings=warnings,
     )
 
 
@@ -113,10 +119,12 @@ def run_repository_scan(
     osv_client: httpx.Client | None = None,
 ) -> ScanExecutionResult:
     """Fetch repository archive into /tmp, scan all engines, score, and clean up."""
+    warnings: list[str] = []
     with fetch_and_extract_repo(
         repo_full_name=repo_full_name,
         ref=ref,
         token=token,
         client=github_client,
+        warnings_out=warnings,
     ) as files:
-        return scan_extracted_files(files, osv_client=osv_client)
+        return scan_extracted_files(files, osv_client=osv_client, initial_warnings=warnings)

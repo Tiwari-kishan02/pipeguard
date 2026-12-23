@@ -287,6 +287,19 @@ def toggle_repo_badge(
     return RedirectResponse(url=f"/repos/{repo.id}", status_code=status.HTTP_303_SEE_OTHER)
 
 
+@router.post("/repos/{repo_id}/delete", dependencies=[Depends(require_csrf)])
+def delete_repository(
+    repo_id: int,
+    user: User = Depends(require_current_user),
+    db: Session = Depends(get_db),
+):
+    """Delete a connected project and cascade-delete all of its scans and findings."""
+    repo = _get_owned_repo(repo_id, user, db)
+    db.delete(repo)
+    db.commit()
+    return RedirectResponse(url="/dashboard", status_code=status.HTTP_303_SEE_OTHER)
+
+
 @router.post("/repos/{repo_id}/scan", dependencies=[Depends(require_csrf)])
 def trigger_repo_scan(
     repo_id: int,

@@ -2,11 +2,12 @@
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.database import get_db
+from app.models.lesson_progress import LessonProgress
 from app.models.user import User
 from app.services.auth import require_current_user
 from app.services.crypto import encrypt_token, get_or_create_csrf_token, require_csrf
@@ -142,5 +143,19 @@ async def auth_callback(request: Request, db: Session = Depends(get_db)):
 @router.post("/logout", dependencies=[Depends(require_csrf)])
 async def logout(request: Request):
     """Clear the signed session cookie and redirect to the landing page."""
+    request.session.clear()
+    return RedirectResponse(url="/", status_code=status.HTTP_303_SEE_OTHER)
+
+
+@router.post("/delete-account", dependencies=[Depends(require_csrf)])
+def delete_account(
+    request: Request,
+    user: User = Depends(require_current_user),
+    db: Session = Depends(get_db),
+):
+    """Disconnect GitHub and permanently delete the user's account, projects, and findings."""
+    db.execute(delete(LessonProgress).where(LessonProgress.user_id == user.id))
+    db.delete(user)
+    db.commit()
     request.session.clear()
     return RedirectResponse(url="/", status_code=status.HTTP_303_SEE_OTHER)
