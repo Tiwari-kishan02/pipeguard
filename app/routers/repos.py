@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.database import get_db
+from app.models.lesson_progress import LessonProgress
 from app.models.repository import Repository
 from app.models.scan import Scan
 from app.models.user import User
@@ -109,6 +110,11 @@ async def dashboard(
             queued_counts[repo.id] = int(q_count)
 
     avg_score = round(sum(scored_values) / len(scored_values)) if scored_values else None
+    lessons_read = int(
+        db.scalar(select(func.count(LessonProgress.id)).where(LessonProgress.user_id == user.id))
+        or 0
+    )
+    issues_fixed = int(sum((r.issues_fixed_total or 0) for r in connected_repos))
     connect_error = _CONNECT_ERROR_MESSAGES.get(error or "") if error else None
 
     return templates.TemplateResponse(
@@ -127,6 +133,8 @@ async def dashboard(
             "repo_stacks": repo_stacks,
             "avg_score": avg_score,
             "total_open_sev": total_open_sev,
+            "lessons_read": lessons_read,
+            "issues_fixed": issues_fixed,
         },
     )
 

@@ -7,12 +7,12 @@
     <div>
       <a href="/academy" class="text-xs text-cyan-300 hover:underline">&larr; Back to Academy</a>
       <div class="flex flex-wrap items-center gap-2 mt-2">
-        <span class="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase {{ severity_badge_classes(rule.severity) }}">{{ rule.severity }}</span>
+        <span title="{{ tooltips.get(rule.severity, '') }}" class="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase {{ severity_badge_classes(rule.severity) }}">{{ rule.severity }}</span>
         <span class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-xs text-cyan-300 font-mono">{{ rule.category }}</span>
-        <span class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-xs text-slate-300 font-mono">{{ rule.cwe }}</span>
-        <span class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-xs text-slate-300 font-mono">{{ rule.owasp }}</span>
+        <span title="{{ tooltips.cwe }}" class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-xs text-slate-300 font-mono cursor-help">{{ rule.cwe }} &#9432;</span>
+        <span title="{{ tooltips.owasp }}" class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-xs text-slate-300 font-mono cursor-help">{{ rule.owasp }} &#9432;</span>
         {% if rule.autofix_available %}
-          <span class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-semibold">Auto-fix available</span>
+          <span title="{{ tooltips.autofix }}" class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-semibold cursor-help">Auto-fix available</span>
         {% endif %}
       </div>
       <h1 class="text-2xl sm:text-3xl font-extrabold text-white mt-3">{{ rule.title }}</h1>
@@ -85,10 +85,13 @@
   </div>
 
   {% if rule.quiz %}
-    <section class="rounded-2xl bg-navy-900 border border-cyan-500/30 p-6 space-y-5">
-      <div>
-        <h2 class="text-lg font-bold text-white">Quick Self-Check Quiz</h2>
-        <p class="text-xs text-slate-400 mt-0.5">Checked right in your browser — test your understanding.</p>
+    <section class="js-quiz-section rounded-2xl bg-navy-900 border border-cyan-500/30 p-6 space-y-5" data-rule-id="{{ rule.rule_id }}" data-total="{{ rule.quiz|length }}">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-lg font-bold text-white">Quick Self-Check Quiz</h2>
+          <p class="text-xs text-slate-400 mt-0.5">Checked right in your browser &mdash; zero server round trip.</p>
+        </div>
+        <span class="js-quiz-score hidden px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold"></span>
       </div>
       {% for q in rule.quiz %}
         {% set q_idx = loop.index0 %}

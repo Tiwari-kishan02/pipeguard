@@ -11,7 +11,7 @@
       </span>
     </div>
     <p class="text-sm text-slate-400 mb-6">
-      Paste any public <code class="text-cyan-300">github.com</code> repository URL to scan it for leaked secrets, vulnerable dependencies, and Dockerfile issues without logging in.
+      Paste any public <code class="text-cyan-300">github.com</code> repository URL to scan it statically for Python code security issues, bug &amp; quality hints, leaked secrets, vulnerable dependencies, Dockerfiles, and CI/CD configs &mdash; with every finding linked to a PipeGuard Academy lesson. No login required.
     </p>
 
     <form id="demo-scan-form" method="post" action="/demo" class="flex flex-col sm:flex-row gap-3">
@@ -21,6 +21,7 @@
         type="text"
         name="repo_url"
         value="{{ repo_url }}"
+        aria-label="Public GitHub repository URL"
         placeholder="https://github.com/owner/repo"
         required
         class="flex-1 px-4 py-3 rounded-xl bg-navy-950 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400"
@@ -110,7 +111,7 @@
   {% elif not error_message %}
     <div class="rounded-2xl border border-dashed border-slate-800 bg-navy-900/40 p-10 text-center space-y-2">
       <p class="text-sm font-medium text-slate-300">Ready to scan a public repository</p>
-      <p class="text-xs text-slate-500">Results include masked secret previews, OSV.dev advisories, Dockerfile hardening checks, JSON export, and a printable report.</p>
+      <p class="text-xs text-slate-500">Results include Security &amp; Quality scores, code security &amp; bug checks, masked secret previews, OSV.dev advisories, Docker/CI audits, Academy lessons, JSON export, and a printable report.</p>
     </div>
   {% endif %}
 </div>

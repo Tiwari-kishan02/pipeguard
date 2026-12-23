@@ -4,7 +4,7 @@ from pathlib import Path
 
 from fastapi.templating import Jinja2Templates
 
-from app.rules.catalog import RULES_CATALOG
+from app.rules.catalog import RULES_CATALOG, TOOLTIP_TEXT
 
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 
@@ -40,3 +40,4 @@ templates.env.globals["rule_count"] = len(RULES_CATALOG)
 templates.env.globals["autofix_count"] = sum(
     1 for r in RULES_CATALOG.values() if r.autofix_available
 )
+templates.env.globals["tooltips"] = TOOLTIP_TEXT

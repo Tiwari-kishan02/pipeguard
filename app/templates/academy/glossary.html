@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Security Glossary — PipeGuard Academy{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+  <div>
+    <a href="/academy" class="text-xs text-cyan-300 hover:underline">&larr; Back to Academy</a>
+    <h1 class="text-3xl font-extrabold text-white mt-2">Security &amp; Coding Glossary</h1>
+    <p class="text-sm text-slate-400 mt-2">Plain-English definitions of common application security terms, linked directly to related PipeGuard lessons.</p>
+  </div>
+
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    {% for entry in terms %}
+      <article class="rounded-2xl bg-navy-900 border border-slate-800 p-5 space-y-2.5">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 class="text-base font-bold text-white">{{ entry.term }}</h2>
+          <span class="text-[11px] text-cyan-300">{{ entry.full }}</span>
+        </div>
+        <p class="text-xs text-slate-300 leading-relaxed">{{ entry.definition }}</p>
+        {% if entry.rule_objs %}
+          <div class="pt-2 flex flex-wrap gap-1.5">
+            {% for r in entry.rule_objs %}
+              <a href="/academy/rules/{{ r.rule_id }}" class="px-2 py-0.5 rounded bg-navy-950 border border-slate-800 hover:border-cyan-500/40 text-[10px] text-emerald-300 transition">
+                {{ r.title }} &rarr;
+              </a>
+            {% endfor %}
+          </div>
+        {% endif %}
+      </article>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

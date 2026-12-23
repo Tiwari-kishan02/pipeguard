@@ -1,4 +1,4 @@
-"""Security Academy routes: rule lessons, OWASP Top 10, checklist, roadmap, and progress."""
+"""Security Academy routes: rule lessons, glossary, OWASP Top 10, checklist, and progress."""
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import HTMLResponse
@@ -10,6 +10,7 @@ from app.models.lesson_progress import LessonProgress
 from app.models.repository import Repository
 from app.models.user import User
 from app.rules.catalog import (
+    GLOSSARY,
     LEARNING_PATH,
     OWASP_TOP_10,
     RULES_CATALOG,
@@ -44,19 +45,37 @@ def _user_progress(db: Session, user: User | None) -> tuple[set[str], int]:
 @router.get("", response_class=HTMLResponse)
 def academy_index(
     request: Request,
+    q: str = "",
     category: str = "all",
+    severity: str = "all",
+    autofix: str = "0",
     user: User | None = Depends(get_current_user_optional),
     db: Session = Depends(get_db),
 ):
-    """Render Security Academy catalog of all lessons with user progress."""
+    """Render searchable, filterable Security Academy catalog with guide & progress."""
     csrf_token = get_or_create_csrf_token(request)
     read_ids, issues_fixed = _user_progress(db, user)
 
     all_rules = list(RULES_CATALOG.values())
+    filtered = all_rules
     if category in {"security", "dependency", "config", "bug/quality"}:
-        filtered = [r for r in all_rules if r.category == category]
-    else:
-        filtered = all_rules
+        filtered = [r for r in filtered if r.category == category]
+    if severity in {"critical", "high", "medium", "low", "info"}:
+        filtered = [r for r in filtered if r.severity == severity]
+    autofix_only = autofix in {"1", "true", "on", "yes"}
+    if autofix_only:
+        filtered = [r for r in filtered if r.autofix_available]
+    query = q.strip().lower()
+    if query:
+        filtered = [
+            r
+            for r in filtered
+            if query in r.title.lower()
+            or query in r.rule_id.lower()
+            or query in r.description.lower()
+            or query in r.cwe.lower()
+            or query in r.owasp.lower()
+        ]
 
     return templates.TemplateResponse(
         request,
@@ -67,8 +86,32 @@ def academy_index(
             "rules": filtered,
             "total_rules": len(all_rules),
             "active_category": category,
+            "active_severity": severity,
+            "autofix_only": autofix_only,
+            "search_query": q,
             "read_ids": read_ids,
             "issues_fixed": issues_fixed,
+        },
+    )
+
+
+@router.get("/glossary", response_class=HTMLResponse)
+def academy_glossary(
+    request: Request,
+    user: User | None = Depends(get_current_user_optional),
+):
+    """Beginner-friendly security glossary with links to related Academy lessons."""
+    csrf_token = get_or_create_csrf_token(request)
+    terms = [
+        {**entry, "rule_objs": [get_rule_meta(rid) for rid in entry["rules"]]} for entry in GLOSSARY
+    ]
+    return templates.TemplateResponse(
+        request,
+        "academy/glossary.html",
+        {
+            "user": user,
+            "csrf_token": csrf_token,
+            "terms": terms,
         },
     )
 

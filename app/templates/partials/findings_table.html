@@ -47,6 +47,7 @@
           <input
             type="text"
             name="file"
+            aria-label="Filter findings by file"
             value="{{ file_query | default('') }}"
             placeholder="Filter by file..."
             class="px-2.5 py-1 rounded-lg bg-navy-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 w-40 sm:w-48"
@@ -73,16 +74,17 @@
           <details class="group rounded-xl border border-slate-800 bg-navy-900 overflow-hidden" {% if loop.index <= 3 %}open{% endif %}>
             <summary class="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 cursor-pointer hover:bg-navy-800/50 transition list-none">
               <div class="flex flex-wrap items-center gap-2 min-w-0">
-                <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold uppercase {{ severity_badge_classes(g.severity) }}">{{ g.severity }}</span>
+                <span title="{{ tooltips.get(g.severity, '') }}" class="px-2 py-0.5 rounded-full text-[11px] font-semibold uppercase cursor-help {{ severity_badge_classes(g.severity) }}">{{ g.severity }}</span>
                 <span class="text-sm font-bold text-white">{{ g.title }}</span>
                 <span class="text-xs font-mono text-slate-400">({{ g.rule_id }}, {{ g.occurrences|length }} occurrence{{ '' if g.occurrences|length == 1 else 's' }})</span>
                 <span class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-[10px] font-mono text-cyan-300">{{ g.category }}</span>
                 {% if g.autofix_available %}
-                  <span class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-semibold">Fix available</span>
+                  <span title="{{ tooltips.autofix }}" class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-semibold cursor-help">Fix available</span>
                 {% endif %}
               </div>
               <div class="flex items-center gap-2 text-xs">
-                {% if g.cwe %}<span class="hidden sm:inline font-mono text-slate-500">{{ g.cwe }}</span>{% endif %}
+                {% if g.cwe %}<span title="{{ tooltips.cwe }}" class="hidden sm:inline font-mono text-slate-500 cursor-help">{{ g.cwe }}</span>{% endif %}
+                {% if g.owasp %}<span title="{{ tooltips.owasp }}" class="hidden md:inline font-mono text-slate-500 cursor-help">{{ g.owasp }}</span>{% endif %}
                 <a href="/academy/rules/{{ g.rule_id }}" class="px-2.5 py-1 rounded-lg bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 font-semibold hover:bg-cyan-500/25 transition">Learn &rarr;</a>
               </div>
             </summary>

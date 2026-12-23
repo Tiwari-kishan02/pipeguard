@@ -6,13 +6,14 @@
   <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
     <div>
       <h1 class="text-2xl sm:text-3xl font-bold text-white">Security Dashboard</h1>
-      <p class="text-sm text-slate-400 mt-1">Connect GitHub repositories and run synchronous DevSecOps scans.</p>
+      <p class="text-sm text-slate-400 mt-1">Connect GitHub projects, review Security &amp; Quality scores, and learn how to fix issues.</p>
     </div>
     <form method="post" action="/repos/connect" class="js-loading-form flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
       <input
         type="text"
         name="full_name"
+        aria-label="Repository owner/name or GitHub URL"
         placeholder="owner/repo or https://github.com/owner/repo"
         required
         class="px-3.5 py-2 rounded-lg bg-navy-900 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 sm:w-72"
@@ -39,30 +40,56 @@
     </div>
   {% endif %}
 
-  {% if connected_repos %}
-    <section class="grid grid-cols-2 lg:grid-cols-5 gap-3">
-      <div class="rounded-xl bg-navy-900 border border-slate-800 p-4">
-        <div class="text-[11px] uppercase tracking-wider text-slate-400">Avg Health Score</div>
-        <div class="text-2xl font-black text-emerald-400 mt-1">{{ avg_score if avg_score is not none else "—" }}</div>
+  <section id="onboarding-panel" class="hidden rounded-2xl bg-navy-900 border border-cyan-500/30 p-5 sm:p-6 space-y-4">
+    <div class="flex items-start justify-between gap-3">
+      <div>
+        <span class="text-[11px] uppercase tracking-wider text-cyan-300 font-bold">Start in 3 steps</span>
+        <h2 class="text-base font-bold text-white mt-0.5">Welcome to PipeGuard Secure Code Mentor</h2>
       </div>
-      <div class="rounded-xl bg-navy-900 border border-slate-800 p-4">
-        <div class="text-[11px] uppercase tracking-wider text-rose-300">Open Critical</div>
-        <div class="text-2xl font-black text-white mt-1">{{ total_open_sev.critical }}</div>
+      <button type="button" id="dismiss-onboarding-btn" class="text-xs text-slate-400 hover:text-white px-2 py-1 rounded border border-slate-700" aria-label="Dismiss onboarding guide">Dismiss</button>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+      <div class="rounded-xl bg-navy-950/70 border border-slate-800 p-3.5">
+        <div class="font-bold text-emerald-300">1. Add a Project</div>
+        <p class="text-slate-400 mt-1">Click Connect on any repo below or paste <code class="text-cyan-300">owner/repo</code>.</p>
       </div>
-      <div class="rounded-xl bg-navy-900 border border-slate-800 p-4">
-        <div class="text-[11px] uppercase tracking-wider text-orange-300">Open High</div>
-        <div class="text-2xl font-black text-white mt-1">{{ total_open_sev.high }}</div>
+      <div class="rounded-xl bg-navy-950/70 border border-slate-800 p-3.5">
+        <div class="font-bold text-cyan-300">2. Analyse &amp; Learn</div>
+        <p class="text-slate-400 mt-1">Review your Security &amp; Quality scores and open linked Academy lessons.</p>
       </div>
-      <div class="rounded-xl bg-navy-900 border border-slate-800 p-4">
-        <div class="text-[11px] uppercase tracking-wider text-amber-300">Open Medium</div>
-        <div class="text-2xl font-black text-white mt-1">{{ total_open_sev.medium }}</div>
+      <div class="rounded-xl bg-navy-950/70 border border-slate-800 p-3.5">
+        <div class="font-bold text-amber-300">3. Review Auto-Fix PR</div>
+        <p class="text-slate-400 mt-1">Inspect safe unified diffs and open a PR on a new branch when ready.</p>
       </div>
-      <div class="rounded-xl bg-navy-900 border border-slate-800 p-4">
-        <div class="text-[11px] uppercase tracking-wider text-sky-300">Open Low</div>
-        <div class="text-2xl font-black text-white mt-1">{{ total_open_sev.low }}</div>
-      </div>
-    </section>
-  {% endif %}
+    </div>
+  </section>
+
+  <section class="grid grid-cols-2 lg:grid-cols-6 gap-3">
+    <div class="rounded-xl bg-navy-900 border border-slate-800 p-4">
+      <div class="text-[11px] uppercase tracking-wider text-slate-400">Avg Score</div>
+      <div class="text-2xl font-black text-emerald-400 mt-1">{{ avg_score if avg_score is not none else "—" }}</div>
+    </div>
+    <div class="rounded-xl bg-navy-900 border border-slate-800 p-4">
+      <div class="text-[11px] uppercase tracking-wider text-rose-300">Critical</div>
+      <div class="text-2xl font-black text-white mt-1">{{ total_open_sev.critical }}</div>
+    </div>
+    <div class="rounded-xl bg-navy-900 border border-slate-800 p-4">
+      <div class="text-[11px] uppercase tracking-wider text-orange-300">High</div>
+      <div class="text-2xl font-black text-white mt-1">{{ total_open_sev.high }}</div>
+    </div>
+    <div class="rounded-xl bg-navy-900 border border-slate-800 p-4">
+      <div class="text-[11px] uppercase tracking-wider text-amber-300">Medium / Low</div>
+      <div class="text-2xl font-black text-white mt-1">{{ total_open_sev.medium + total_open_sev.low }}</div>
+    </div>
+    <a href="/academy" class="rounded-xl bg-navy-900 border border-slate-800 hover:border-emerald-500/40 p-4 transition">
+      <div class="text-[11px] uppercase tracking-wider text-emerald-300">Lessons Read</div>
+      <div class="text-2xl font-black text-white mt-1">{{ lessons_read }}<span class="text-xs font-normal text-slate-500">/{{ rule_count }}</span></div>
+    </a>
+    <div class="rounded-xl bg-navy-900 border border-slate-800 p-4">
+      <div class="text-[11px] uppercase tracking-wider text-cyan-300">Issues Fixed</div>
+      <div class="text-2xl font-black text-white mt-1">{{ issues_fixed }}</div>
+    </div>
+  </section>
 
   <section>
     <h2 class="text-lg font-semibold text-white mb-4">My Projects ({{ connected_repos|length }})</h2>

@@ -175,8 +175,57 @@ document.addEventListener("DOMContentLoaded", () => {
     applyBeginnerMode(localStorage.getItem("pipeguard_beginner") === "1");
   });
 
-  // Security Academy client-side multiple-choice quiz checker
-  document.querySelectorAll(".js-quiz-question").forEach((card) => {
+  // Dismissible onboarding banner on /dashboard
+  const onboarding = document.getElementById("onboarding-panel");
+  const dismissOnboarding = document.getElementById("dismiss-onboarding-btn");
+  if (onboarding) {
+    if (localStorage.getItem("pipeguard_onboarding_dismissed") !== "1") {
+      onboarding.classList.remove("hidden");
+    }
+    if (dismissOnboarding) {
+      dismissOnboarding.addEventListener("click", () => {
+        localStorage.setItem("pipeguard_onboarding_dismissed", "1");
+        onboarding.classList.add("hidden");
+      });
+    }
+  }
+
+  // Security Academy client-side multiple-choice quiz checker (saved in localStorage)
+  const quizSection = document.querySelector(".js-quiz-section");
+  const quizRuleId = quizSection ? quizSection.dataset.ruleId : "";
+  const quizTotal = quizSection ? Number(quizSection.dataset.total || 0) : 0;
+  const quizScoreEl = quizSection ? quizSection.querySelector(".js-quiz-score") : null;
+  const answeredMap = {};
+
+  function updateQuizScore() {
+    if (!quizScoreEl || quizTotal === 0) return;
+    const correctCount = Object.values(answeredMap).filter(Boolean).length;
+    const answeredCount = Object.keys(answeredMap).length;
+    if (answeredCount > 0) {
+      quizScoreEl.textContent = `Quiz score: ${correctCount} / ${quizTotal}`;
+      quizScoreEl.classList.remove("hidden");
+      if (quizRuleId) {
+        localStorage.setItem(
+          `pipeguard_quiz_${quizRuleId}`,
+          JSON.stringify({ correct: correctCount, total: quizTotal })
+        );
+      }
+    }
+  }
+
+  if (quizRuleId && quizScoreEl) {
+    try {
+      const saved = JSON.parse(localStorage.getItem(`pipeguard_quiz_${quizRuleId}`) || "null");
+      if (saved && typeof saved.correct === "number") {
+        quizScoreEl.textContent = `Last quiz: ${saved.correct} / ${saved.total}`;
+        quizScoreEl.classList.remove("hidden");
+      }
+    } catch (_err) {
+      // Ignore invalid localStorage state
+    }
+  }
+
+  document.querySelectorAll(".js-quiz-question").forEach((card, qIndex) => {
     const correctIdx = Number(card.dataset.correct);
     const explanation = card.dataset.explanation || "";
     const feedback = card.querySelector(".js-quiz-feedback");
@@ -184,6 +233,7 @@ document.addEventListener("DOMContentLoaded", () => {
       btn.addEventListener("click", () => {
         const chosen = Number(btn.dataset.optionIndex);
         const isCorrect = chosen === correctIdx;
+        answeredMap[qIndex] = isCorrect;
         card.querySelectorAll(".js-quiz-opt").forEach((b) => {
           b.classList.remove("border-emerald-500", "bg-emerald-500/15", "border-rose-500", "bg-rose-500/15");
         });
@@ -200,6 +250,7 @@ document.addEventListener("DOMContentLoaded", () => {
             feedback.className = "js-quiz-feedback text-xs rounded-lg p-2.5 bg-rose-500/10 border border-rose-500/30 text-rose-200";
           }
         }
+        updateQuizScore();
       });
     });
   });

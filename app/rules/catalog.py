@@ -2871,6 +2871,130 @@ def rules_for_owasp(owasp_code: str) -> list[RuleMeta]:
     return [r for r in RULES_CATALOG.values() if r.owasp == owasp_code]
 
 
+TOOLTIP_TEXT: dict[str, str] = {
+    "critical": "Critical: exploitable issue or leaked credential — fix immediately.",
+    "high": "High: serious security risk that attackers commonly exploit.",
+    "medium": "Medium: meaningful weakness or misconfiguration worth fixing soon.",
+    "low": "Low: minor hardening, hygiene, or code-quality improvement.",
+    "info": "Info: informational note for awareness and best practices.",
+    "cwe": "CWE (Common Weakness Enumeration): industry ID naming a software weakness category.",
+    "owasp": "OWASP Top 10: globally recognized list of the most critical web security risks.",
+    "autofix": "Auto-fix available: PipeGuard can generate a safe unified diff and PR for this rule.",
+}
+
+
+GLOSSARY: tuple[dict[str, object], ...] = (
+    {
+        "term": "CWE",
+        "full": "Common Weakness Enumeration",
+        "definition": "A standardized catalog of software weakness types (for example CWE-89 is SQL Injection). Helps teams speak the same language about root causes.",
+        "rules": ("python-sql-injection", "python-command-injection"),
+    },
+    {
+        "term": "OWASP",
+        "full": "Open Worldwide Application Security Project (Top 10)",
+        "definition": "A non-profit community that publishes the Top 10 most critical web application security risks every few years.",
+        "rules": ("python-sql-injection", "cors-wildcard-credentials"),
+    },
+    {
+        "term": "CVE",
+        "full": "Common Vulnerabilities and Exposures",
+        "definition": "A unique ID for a specific publicly disclosed vulnerability in an open-source library or product (queried via OSV.dev).",
+        "rules": ("dependency-osv-vuln",),
+    },
+    {
+        "term": "SAST",
+        "full": "Static Application Security Testing",
+        "definition": "Scanning source code without running it — using AST parsing, regex, and config checks. Fast, safe, and ideal for PRs.",
+        "rules": ("python-eval-exec", "py-mutable-default"),
+    },
+    {
+        "term": "Dependency",
+        "full": "Third-party package / library",
+        "definition": "External code installed from PyPI or npm (e.g. FastAPI, requests). Unpinned or outdated dependencies can introduce known CVEs.",
+        "rules": ("dependency-osv-vuln", "config-unpinned-dependencies"),
+    },
+    {
+        "term": "Secret",
+        "full": "Credential, API key, token, or private key",
+        "definition": "Any private value that grants access to cloud accounts, databases, or user data. Never commit raw secrets to git.",
+        "rules": ("aws-access-key-id", "github-token", "config-committed-env-file"),
+    },
+    {
+        "term": "XSS",
+        "full": "Cross-Site Scripting",
+        "definition": "When untrusted text is rendered as executable HTML/JavaScript in a victim's browser, letting attackers steal sessions or alter pages.",
+        "rules": ("python-jinja-xss", "frontend-innerhtml-xss"),
+    },
+    {
+        "term": "CSRF",
+        "full": "Cross-Site Request Forgery",
+        "definition": "Tricking a logged-in user's browser into submitting an unintended state-changing request from another site.",
+        "rules": ("django-csrf-exempt",),
+    },
+    {
+        "term": "SQL Injection",
+        "full": "SQLi (CWE-89)",
+        "definition": "Building SQL queries by gluing user strings directly into SQL text instead of using parameterized bindings or an ORM.",
+        "rules": ("python-sql-injection",),
+    },
+    {
+        "term": "SSRF",
+        "full": "Server-Side Request Forgery",
+        "definition": "Tricking your backend server into fetching an attacker-chosen URL (such as internal services or cloud metadata endpoints).",
+        "rules": ("python-open-redirect",),
+    },
+    {
+        "term": "Supply Chain",
+        "full": "Software Supply Chain Risk",
+        "definition": "Risk coming from third-party packages, Docker base images, CDNs, or GitHub Actions rather than code you wrote yourself.",
+        "rules": ("gha-unpinned-action", "frontend-missing-sri", "dockerfile-latest-tag"),
+    },
+    {
+        "term": "Least Privilege",
+        "full": "Principle of Minimal Permissions",
+        "definition": "Give users, tokens, containers, and CI jobs only the minimum access required — nothing more.",
+        "rules": ("dockerfile-root-user", "gha-write-all-permissions"),
+    },
+    {
+        "term": "CORS",
+        "full": "Cross-Origin Resource Sharing",
+        "definition": "Browser rules controlling which external websites can read responses from your API. Never pair allow_origins=['*'] with credentials.",
+        "rules": ("cors-wildcard-credentials",),
+    },
+    {
+        "term": "CSP",
+        "full": "Content Security Policy",
+        "definition": "An HTTP response header telling browsers which script, style, image, and frame origins are allowed — strong defense-in-depth against XSS.",
+        "rules": ("frontend-inline-event-handler", "frontend-js-eval"),
+    },
+    {
+        "term": "Path Traversal",
+        "full": "Directory Traversal (CWE-22)",
+        "definition": "Using '../' segments in a filename to escape an intended folder and read or overwrite sensitive files like .env.",
+        "rules": ("python-path-traversal",),
+    },
+    {
+        "term": "Command Injection",
+        "full": "OS Command Injection (CWE-78)",
+        "definition": "Passing untrusted input into a shell (shell=True or os.system), letting metacharacters execute extra OS commands.",
+        "rules": ("python-command-injection",),
+    },
+    {
+        "term": "Entropy",
+        "full": "Shannon Entropy",
+        "definition": "A measure of how random a string looks. Real API keys and tokens usually have high entropy compared to normal words.",
+        "rules": ("high-entropy-secret",),
+    },
+    {
+        "term": "Password Hashing",
+        "full": "Slow Salted Hashing (Argon2 / bcrypt)",
+        "definition": "Turning passwords into irreversible digests with slow, memory-hard algorithms — unlike fast hashes (MD5/SHA-1) that GPUs crack instantly.",
+        "rules": ("python-weak-hash",),
+    },
+)
+
+
 SECURE_CHECKLIST: tuple[dict[str, object], ...] = (
     {
         "topic": "Authentication",

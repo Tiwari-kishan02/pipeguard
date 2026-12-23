@@ -430,3 +430,63 @@ def test_create_pr_requires_write_scope_redirect(client, db_session):
     )
     assert resp.status_code == 303
     assert resp.headers["location"].startswith("/auth/enable-autofix")
+
+
+def test_batch2_academy_guide_filters_and_glossary(client):
+    index = client.get("/academy")
+    assert index.status_code == 200
+    assert "Guide and legend" in index.text
+    assert "Auto-fix available only" in index.text
+    assert 'title="CWE (Common Weakness Enumeration)' in index.text
+
+    filtered = client.get("/academy?q=sql&category=security&severity=critical")
+    assert filtered.status_code == 200
+    assert "python-sql-injection" in filtered.text
+    assert "Showing" in filtered.text
+
+    autofix = client.get("/academy?autofix=1")
+    assert autofix.status_code == 200
+    assert "Auto-fix" in autofix.text
+    assert "Showing" in autofix.text
+
+    empty = client.get("/academy?q=no-such-rule-xyz-999")
+    assert empty.status_code == 200
+    assert "No lessons matched your filters." in empty.text
+
+    glossary = client.get("/academy/glossary")
+    assert glossary.status_code == 200
+    for term in ("CWE", "OWASP", "CVE", "SAST", "SQL Injection", "XSS", "CSRF", "SSRF"):
+        assert term in glossary.text
+    assert "/academy/rules/" in glossary.text
+
+    lesson = client.get("/academy/rules/python-sql-injection")
+    assert lesson.status_code == 200
+    assert "js-quiz-section" in lesson.text
+    assert "js-quiz-score" in lesson.text
+    assert 'title="CWE (Common Weakness Enumeration)' in lesson.text
+
+
+def test_batch2_demo_copy_and_dashboard_onboarding(client, db_session):
+    demo = client.get("/demo")
+    assert demo.status_code == 200
+    assert "Python code security issues" in demo.text
+    assert "bug &amp; quality hints" in demo.text
+    assert "Academy lesson" in demo.text
+    assert 'aria-label="Public GitHub repository URL"' in demo.text
+
+    user = User(github_id=903, username="mentor_user", encrypted_token=encrypt_token("tok"))
+    db_session.add(user)
+    db_session.flush()
+    repo = Repository(user_id=user.id, full_name="mentor_user/api", issues_fixed_total=4)
+    db_session.add(repo)
+    db_session.add(LessonProgress(user_id=user.id, rule_id="python-sql-injection"))
+    db_session.commit()
+
+    set_session_cookie(client, {"user_id": user.id, "csrf_token": "dash-csrf-12345678"})
+    dash = client.get("/dashboard")
+    assert dash.status_code == 200
+    assert "Start in 3 steps" in dash.text
+    assert "Lessons Read" in dash.text
+    assert "Issues Fixed" in dash.text
+    assert ">4<" in dash.text
+    assert ">1<" in dash.text
