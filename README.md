@@ -2,6 +2,8 @@
 
 > Scan your GitHub projects for security holes and bugs, learn why they matter, and fix them with one reviewable Pull Request.
 
+**Live site:** [https://pipeguard.kishantech.me](https://pipeguard.kishantech.me)
+
 **PipeGuard** is a serverless Secure Code Mentor for full-stack Python developers. Built with Python 3.12, FastAPI, SQLAlchemy 2.0, Jinja2 + HTMX + Tailwind CSS, and Neon PostgreSQL, it analyses GitHub repositories statically across **7 pure-Python engines** (secrets, Python AST security, bug/quality hints, Dockerfile, GitHub Actions/compose/config hygiene, frontend basics, and OSV.dev dependencies), computes transparent **Security & Quality scores**, teaches every finding in the built-in **Security Academy**, and opens reviewable **auto-fix Pull Requests** on a new branch.
 
 ---
@@ -22,11 +24,43 @@ flowchart LR
 
 ## Screenshots
 
-> Screenshots go in `docs/screenshots/`. Replace these placeholders after capturing live views:
-> - `docs/screenshots/landing.png` — Homepage & safety model
-> - `docs/screenshots/demo-scan.png` — Public demo scan with split Security / Quality score
+> _Screenshots coming soon._ Planned captures are documented in [`docs/screenshots/README.md`](docs/screenshots/README.md):
+> - `docs/screenshots/home.png` — Homepage & safety model
+> - `docs/screenshots/scan.png` — Public demo scan with split Security / Quality scores
 > - `docs/screenshots/academy.png` — Security Academy with guide, filters & glossary
-> - `docs/screenshots/autofix-diff.png` — Safe auto-fix unified diff preview & PR flow
+> - `docs/screenshots/projects.png` — My Projects dashboard with grades & progress counters
+> - `docs/screenshots/pr.png` — Safe auto-fix unified diff preview & PR flow
+> - `docs/screenshots/history.png` — Scan history & Chart.js score trend
+
+---
+
+## Safety Model
+
+- **Static analysis only:** PipeGuard never executes, imports, installs, or builds code from a scanned repository.
+- **No raw secrets stored:** Detected secrets are replaced with masked previews (for example `AKIA****MPLE`) before storage or display.
+- **Ephemeral archives:** GitHub zipballs are extracted inside temporary `/tmp` storage with zip-slip, symlink, and zip-bomb checks, then deleted immediately after scanning.
+- **Least-privilege OAuth:** Login requests read-only `read:user` scope. Tokens are encrypted at rest with Fernet (AES-128-CBC + HMAC).
+- **Isolated PRs:** Auto-fix changes never touch your default branch.
+
+---
+
+## How Auto-Fix PRs Work
+
+1. After a scan completes, click **Review Auto-Fixes** on the project page.
+2. PipeGuard generates unified diffs in memory for safe rules (Dockerfile `USER`/`HEALTHCHECK`/`ADD`→`COPY`/`:latest` TODO, `.gitignore` entries, pinned OSV dependency bumps, `yaml.safe_load`, Flask/Django debug off, `verify=True`, non-password weak hashes, `secrets`, `is None`, mutable defaults, `subprocess` list/`shell=False`, `requests` timeouts, CORS TODO). Every Python patch is validated with `ast.parse()`.
+3. Review the full diff and select only the files you want.
+4. Click **Enable Auto-Fix PRs** once to grant explicit GitHub write scope (`public_repo` or `repo`), then click **Create Pull Request**.
+5. PipeGuard creates a brand-new branch named `pipeguard/fixes-<timestamp>` via the GitHub Git Data API, commits only your selected fixes, and opens a PR linking every relevant Academy lesson. If you lack write access, a downloadable `.diff` patch is offered instead.
+
+---
+
+## Score Badge Example
+
+Score badges are **private by default** (`404`). Enable the badge on a project page to embed it in your repository README:
+
+```markdown
+[![PipeGuard Score](https://pipeguard.kishantech.me/badge/<project_id>.svg)](https://pipeguard.kishantech.me/repos/<project_id>)
+```
 
 ---
 

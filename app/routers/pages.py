@@ -82,6 +82,7 @@ def robots_txt():
         "Allow: /privacy\n"
         "Allow: /terms\n"
         "Disallow: /dashboard\n"
+        "Disallow: /projects\n"
         "Disallow: /repos/\n"
         "Disallow: /scans/\n"
         "Disallow: /auth/\n"

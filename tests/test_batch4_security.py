@@ -168,3 +168,17 @@ def test_optional_ai_disabled_by_default_and_fernet_roundtrip():
     encrypted = encrypt_token("ghp_fakeTokenForTestOnly123")
     assert "ghp_fakeTokenForTestOnly123" not in encrypted
     assert decrypt_token(encrypted) == "ghp_fakeTokenForTestOnly123"
+
+
+def test_projects_route_redirects_to_login_or_dashboard(client, db_session):
+    unauth = client.get("/projects", follow_redirects=False)
+    assert unauth.status_code == 303
+    assert unauth.headers["location"] == "/auth/login"
+
+    user = User(github_id=985, username="proj_redir", encrypted_token=encrypt_token("tok"))
+    db_session.add(user)
+    db_session.commit()
+    set_session_cookie(client, {"user_id": user.id, "csrf_token": "proj-csrf-token-12345"})
+    authed = client.get("/projects", follow_redirects=False)
+    assert authed.status_code == 303
+    assert authed.headers["location"] == "/dashboard"

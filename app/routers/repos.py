@@ -15,7 +15,7 @@ from app.models.repository import Repository
 from app.models.scan import Scan
 from app.models.user import User
 from app.schemas.scan import parse_github_repo_input
-from app.services.auth import require_current_user
+from app.services.auth import get_current_user_optional, require_current_user
 from app.services.crypto import decrypt_token, get_or_create_csrf_token, require_csrf
 from app.services.findings_view import build_findings_view, parse_json_list
 from app.services.github import fetch_repo_metadata, fetch_user_repositories
@@ -47,6 +47,13 @@ def _get_owned_repo(repo_id: int, user: User, db: Session) -> Repository:
             detail="You do not have permission to access this repository.",
         )
     return repo
+
+
+@router.get("/projects")
+def projects_redirect(user: User | None = Depends(get_current_user_optional)):
+    """Redirect /projects to /dashboard when signed in, or /auth/login otherwise."""
+    target = "/dashboard" if user is not None else "/auth/login"
+    return RedirectResponse(url=target, status_code=status.HTTP_303_SEE_OTHER)
 
 
 @router.get("/dashboard", response_class=HTMLResponse)
