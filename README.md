@@ -24,13 +24,25 @@ flowchart LR
 
 ## Screenshots
 
-> _Screenshots coming soon._ Planned captures are documented in [`docs/screenshots/README.md`](docs/screenshots/README.md):
-> - `docs/screenshots/home.png` — Homepage & safety model
-> - `docs/screenshots/scan.png` — Public demo scan with split Security / Quality scores
-> - `docs/screenshots/academy.png` — Security Academy with guide, filters & glossary
-> - `docs/screenshots/projects.png` — My Projects dashboard with grades & progress counters
-> - `docs/screenshots/pr.png` — Safe auto-fix unified diff preview & PR flow
-> - `docs/screenshots/history.png` — Scan history & Chart.js score trend
+### Homepage
+![PipeGuard Homepage — Secure Code Mentor](docs/screenshots/home.png)
+
+### Security Scan
+![PipeGuard Public Demo Scan with Security & Quality Scores](docs/screenshots/scan.png)
+
+### Security Academy
+![PipeGuard Security Academy with Guide, Filters & 65 Lessons](docs/screenshots/academy.png)
+
+### My Projects
+![PipeGuard My Projects Security Dashboard](docs/screenshots/projects.png)
+
+### Auto-Fix Pull Request
+![PipeGuard Auto-Fix Pull Request View](docs/screenshots/pr.png)
+
+### Scan History
+![PipeGuard Scan History View](docs/screenshots/history.png)
+
+> Screenshot guidelines are documented in [`docs/screenshots/README.md`](docs/screenshots/README.md).
 
 ---
 
