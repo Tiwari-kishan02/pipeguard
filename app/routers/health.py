@@ -13,7 +13,7 @@ from app.services.crypto import verify_bearer_secret
 router = APIRouter(tags=["health"])
 
 _APP_DIR = Path(__file__).resolve().parent.parent
-EXPECTED_ALEMBIC_HEAD = "0002_mentor_features"
+EXPECTED_ALEMBIC_HEAD = "0003_batch3_status_and_badge"
 
 
 @router.get("/health")
